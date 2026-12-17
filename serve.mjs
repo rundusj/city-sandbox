@@ -29,7 +29,7 @@ const MIME_TYPES = {
 const server = createServer(async (req, res) => {
   try {
     const urlPath = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
-    let filePath = normalize(join(ROOT, urlPath === '/' ? 'index.html' : urlPath));
+    const filePath = normalize(join(ROOT, urlPath === '/' ? 'index.html' : urlPath));
     if (!filePath.startsWith(ROOT + sep) && filePath !== ROOT) {
       res.writeHead(403).end('Forbidden');
       return;
@@ -42,10 +42,18 @@ const server = createServer(async (req, res) => {
     res.end(req.method === 'HEAD' ? undefined : body);
   } catch {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('Not found');
+    res.end(req.method === 'HEAD' ? undefined : 'Not found');
   }
 });
 
-server.listen(PORT, () => {
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') {
+    console.error(`Port ${PORT} already in use — is the game already running?`);
+    process.exit(1);
+  }
+  throw err;
+});
+
+server.listen(PORT, '127.0.0.1', () => {
   console.log(`City Sandbox running at http://localhost:${PORT}`);
 });

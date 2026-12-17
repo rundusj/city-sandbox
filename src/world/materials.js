@@ -43,7 +43,7 @@ export function createCityMaterials() {
     trim: lambert(0x453e37),
     plaza: lambert(0xb5af9f),
     stone: lambert(0x8f8a80),
-    water: lambert(0x4f8fb8),
+    // No water material yet — water arrives with a later milestone.
     grass: lambert(0x5d8a4a),
     foliage: new THREE.MeshLambertMaterial({ vertexColors: true }),
     trunk: lambert(0x6b4a34),

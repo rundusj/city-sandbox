@@ -63,33 +63,33 @@ export function createCity(scene) {
   const batches = {
     buildings: [], windows: [], trim: [], roads: [], sidewalks: [],
     markings: [], plaza: [], stone: [], grass: [], foliage: [],
-    trunks: [], poles: [], lampHeads: [],
+    trunk: [], pole: [], lampGlow: [],
   };
   /** Whether each batch casts shadows; everything receives by default. */
   const castShadowBatches = new Set([
-    'buildings', 'trim', 'stone', 'foliage', 'trunks', 'poles',
+    'buildings', 'trim', 'stone', 'foliage', 'trunk', 'pole',
   ]);
 
   /** Append a coloured box to a merge batch. */
   function pushBox(batch, w, h, d, x, y, z, color) {
-    const geo = new THREE.BoxGeometry(w, h, d);
-    colorize(geo, color);
+    let geo = new THREE.BoxGeometry(w, h, d);
+    geo = colorize(geo, color);
     geo.translate(x, y, z);
     batches[batch].push(geo);
   }
 
   /** Append a coloured vertical cylinder to a merge batch. */
   function pushCylinder(batch, rTop, rBottom, h, segments, x, y, z, color) {
-    const geo = new THREE.CylinderGeometry(rTop, rBottom, h, segments);
-    colorize(geo, color);
+    let geo = new THREE.CylinderGeometry(rTop, rBottom, h, segments);
+    geo = colorize(geo, color);
     geo.translate(x, y, z);
     batches[batch].push(geo);
   }
 
   /** Append a coloured low-poly blob to a merge batch. */
   function pushBlob(batch, radius, x, y, z, color) {
-    const geo = new THREE.IcosahedronGeometry(radius, 0);
-    colorize(geo, color);
+    let geo = new THREE.IcosahedronGeometry(radius, 0);
+    geo = colorize(geo, color);
     geo.translate(x, y, z);
     batches[batch].push(geo);
   }
@@ -269,7 +269,7 @@ export function createCity(scene) {
         tz = cz + (rng() * 2 - 1) * (inner - 3);
         if (Math.abs(tx - cx) > 2.5 && Math.abs(tz - cz) > 2.5) break;
       }
-      pushCylinder('trunks', 0.18, 0.26, 1.7, 5, tx, SIDEWALK_TOP + 0.85, tz, trunkColor);
+      pushCylinder('trunk', 0.18, 0.26, 1.7, 5, tx, SIDEWALK_TOP + 0.85, tz, trunkColor);
       pushBlob('foliage', 1.4 + rng() * 1.1, tx, SIDEWALK_TOP + 2.5 + rng(), tz, jitter(pick(FOLIAGE_COLORS)));
     }
   }
@@ -295,8 +295,8 @@ export function createCity(scene) {
         if ((i * GRID_BLOCKS + j + index) % 2 !== 0) return;
         const lx = cx + corner[0] * (BLOCK_SIZE / 2 - SIDEWALK_WIDTH / 2);
         const lz = cz + corner[1] * (BLOCK_SIZE / 2 - SIDEWALK_WIDTH / 2);
-        pushBox('poles', 0.2, 5.4, 0.2, lx, SIDEWALK_TOP + 2.7, lz, lampMetal);
-        pushBox('lampHeads', 0.55, 0.28, 0.55, lx, SIDEWALK_TOP + 5.5, lz, lampMetal);
+        pushBox('pole', 0.2, 5.4, 0.2, lx, SIDEWALK_TOP + 2.7, lz, lampMetal);
+        pushBox('lampGlow', 0.55, 0.28, 0.55, lx, SIDEWALK_TOP + 5.5, lz, lampMetal);
       });
     }
   }
@@ -310,8 +310,6 @@ export function createCity(scene) {
     mesh.receiveShadow = true;
     scene.add(mesh);
   }
-
-  scene.fog = new THREE.Fog(0xcfe6f5, 50, 235);
 
   const nightLightPositions = [
     { x: -12, y: 4.5, z: -12 }, { x: 12, y: 4.5, z: -12 },

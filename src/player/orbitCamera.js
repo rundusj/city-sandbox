@@ -16,7 +16,7 @@ const PULL_IN_STEPS = [1, 0.86, 0.72, 0.58, 0.44, 0.3];
  * @param {{hasCollision: (x:number, z:number, radius:number) => boolean}} collision City collision grid.
  * @returns {{
  *   getYaw: () => number,
- *   update: (dt:number, playerState:{position: THREE.Vector3}) => void,
+ *   update: (playerState:{position: THREE.Vector3}) => void,
  * }} Camera rig handle.
  */
 export function createOrbitCamera(camera, input, collision) {
@@ -41,7 +41,7 @@ export function createOrbitCamera(camera, input, collision) {
       Math.cos(rig.yaw) * cosPitch,
     );
 
-    let distance = CAMERA_DISTANCE;
+    let distance = CAMERA_DISTANCE * PULL_IN_STEPS[PULL_IN_STEPS.length - 1];
     for (const fraction of PULL_IN_STEPS) {
       const scaled = CAMERA_DISTANCE * fraction;
       const testX = pivot.x + offset.x * scaled;
