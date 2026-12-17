@@ -44,7 +44,7 @@ One static web page, three layers:
 Procedurally generated grid (~5×5 blocks): buildings per block, roads between, sidewalks on edges. Free low-poly packs (Quaternius/Kenney-class) provide buildings, props, cars, and the player character. A few landmarks — plaza, park, parking lot with stealable cars near spawn. Mild distance fog hides the world edge and adds mood.
 
 ### Player (on foot)
-Third-person camera behind the character. WASD + mouse orbit + Shift sprint. Basic walk cycle. No health/combat in v1; car contact shoves the player aside.
+Third-person camera behind the character. WASD + mouse orbit + Shift sprint. Basic walk cycle. No health/combat in v1.
 
 ### Stealing & driving
 Walk near a car → "Press E" prompt → camera swings behind car, driving begins. Parked cars freely stealable; slow traffic cars jackable (driver exits and walks off). E exits; cars persist where abandoned. Generous parking lot near spawn ⇒ first theft within seconds. Arcade driving physics from a proven library (Rapier/Cannon-class), tuned for fun over realism: quick acceleration, slidey corners, forgiving. Buildings stop the car with a small camera shake; car-to-car makes the other car swerve and react; pedestrians dodge and scatter. No gore.
@@ -101,4 +101,4 @@ Each milestone ships with a plain-language explanation of the concepts behind it
 
 ## Roadmap (post-v1, unprioritized)
 
-Wanted-level/police system · missions · audio · save system · gamepad support · more districts · interior locations.
+Wanted-level/police system · missions · audio · save system · gamepad support · more districts · interior locations · car contact shoves the player aside.

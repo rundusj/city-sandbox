@@ -91,6 +91,9 @@ function init() {
    */
   function enterCar(car) {
     car.state.occupied = true;
+    // A car that was rammed earlier may still carry an unconsumed impact —
+    // clear it so re-entering doesn't fire a phantom camera shake.
+    car.state.impact = 0;
     player.setVisible(false);
     mode.current = 'drive';
     mode.car = car;
@@ -108,6 +111,10 @@ function init() {
    */
   function exitCar() {
     const car = mode.car;
+    // The car stays put: kill its velocity so it can't keep sliding once
+    // the player is out of it.
+    car.state.velocity.set(0, 0, 0);
+    car.state.speed = 0;
     const spot = vehicles.getExitSpot(car);
     player.placeAt(spot.x, spot.z, spot.yaw, city.groundHeightAt(spot.x, spot.z));
     player.setVisible(true);
@@ -129,7 +136,9 @@ function init() {
     if (!pressed) return;
     if (mode.current === 'walk') {
       if (nearCar) enterCar(nearCar);
-    } else if (Math.abs(mode.car.state.speed) < EXIT_MAX_SPEED) {
+    } else if (Math.hypot(mode.car.state.velocity.x, mode.car.state.velocity.z) < EXIT_MAX_SPEED) {
+      // Gate on total horizontal speed, not forward speed: a car drifting
+      // sideways is still moving and must not be left mid-slide.
       exitCar();
     }
   }
@@ -172,9 +181,11 @@ function init() {
     dayNight.update(dt, mode.focus.position);
 
     // Contextual controls hint — only touch the DOM when the text changes.
-    const key = !input.isLocked
-      ? 'unlocked'
-      : mode.current === 'drive' ? 'drive' : (nearCar ? 'enter' : 'walk');
+    // Driving state wins over the mouse-unlocked text: while behind the wheel
+    // the walk-oriented "click to look around" pill would be wrong advice.
+    const key = mode.current === 'drive'
+      ? 'drive'
+      : !input.isLocked ? 'unlocked' : (nearCar ? 'enter' : 'walk');
     if (key !== hintKey) {
       hintKey = key;
       setHintText(HINT_TEXT[key]);

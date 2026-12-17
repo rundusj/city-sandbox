@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+import { carBodyCollides } from './driving.js';
+
 /** Muted low-poly body colours — one per parked car, in placement order. */
 const BODY_COLORS = [
   0x8c3b34, 0x5b6d7f, 0x6b7a4f, 0xb5a48b, 0x3f4448,
@@ -22,8 +24,8 @@ const GROUND_CLEARANCE = 0.35;
 /** Half-extents of the car's solid footprint (the player can't walk into it). */
 const HALF_WIDTH = BODY_WIDTH / 2 + 0.06;
 const HALF_LENGTH = BODY_LENGTH / 2 + 0.06;
-/** Circle radius used when cars push against each other. */
-export const CAR_SEPARATION_RADIUS = 1.15;
+/** Half-diagonal of that footprint — the reach of a corner from the centre. */
+const HALF_DIAGONAL = Math.hypot(HALF_WIDTH, HALF_LENGTH);
 /** Rammed parked cars slide briefly, then come to rest. */
 const UNOCCUPIED_DRAG = 5;
 /** Car-to-car bumps faster than this count as an impact (camera shake). */
@@ -35,6 +37,12 @@ const BAY_PICKS = [
 ];
 /** How fast cars settle onto ground level (sidewalk vs road height). */
 const GROUND_LERP = 12;
+/** Ring-search geometry for the boxed-in exit fallback: start radius, ring
+ * count, ring spacing and probes per ring. */
+const EXIT_RING_START = 2;
+const EXIT_RING_COUNT = 8;
+const EXIT_RING_STEP = 0.8;
+const EXIT_RING_SIDES = 8;
 
 const TIRE_COLOR = 0x1d2024;
 const GLASS_COLOR = 0x27394a;
@@ -150,35 +158,96 @@ export function createVehicles(scene, options) {
   }
 
   /**
-   * Push overlapping cars apart (simple circle separation) and damp the
-   * closing speed so bumps feel solid instead of grinding. Fast bumps are
-   * recorded as impacts for the camera shake.
+   * Project a car's half-extents onto a world axis.
+   * @param {Object} s Car state.
+   * @param {number} ax World axis X.
+   * @param {number} az World axis Z.
+   * @returns {number} The footprint's extent along the axis.
+   */
+  function halfExtentAlong(s, ax, az) {
+    const cos = Math.cos(s.yaw);
+    const sin = Math.sin(s.yaw);
+    return HALF_WIDTH * Math.abs(cos * ax - sin * az)
+      + HALF_LENGTH * Math.abs(sin * ax + cos * az);
+  }
+
+  /**
+   * Separating-axis test between two car footprints (the same rotated
+   * rectangles `hasCollision` tests circles against).
+   * @param {Object} a First car state.
+   * @param {Object} b Second car state.
+   * @returns {{nx: number, nz: number, depth: number} | null} Push direction
+   *   (from B toward A) and overlap depth, or null when they don't touch.
+   */
+  function obbOverlap(a, b) {
+    const dx = a.position.x - b.position.x;
+    const dz = a.position.z - b.position.z;
+    // Cheap bail-out: two footprints can only touch within 2 half-diagonals.
+    const maxDist = HALF_DIAGONAL * 2;
+    if (dx * dx + dz * dz >= maxDist * maxDist) return null;
+    let bestDepth = Infinity;
+    let bestNx = 0;
+    let bestNz = 0;
+    for (const s of [a, b]) {
+      const cos = Math.cos(s.yaw);
+      const sin = Math.sin(s.yaw);
+      for (const [ax, az] of [[cos, -sin], [sin, cos]]) { // side then forward
+        const dist = Math.abs(dx * ax + dz * az);
+        const overlap = halfExtentAlong(a, ax, az) + halfExtentAlong(b, ax, az) - dist;
+        if (overlap <= 0) return null;
+        if (overlap < bestDepth) {
+          bestDepth = overlap;
+          // Push A away from B along this axis; when the centres line up on
+          // it (degenerate head-to-head) fall back to A's nose direction.
+          const sign = Math.sign(dx * ax + dz * az) || 1;
+          bestNx = ax * sign;
+          bestNz = az * sign;
+        }
+      }
+    }
+    return { nx: bestNx, nz: bestNz, depth: bestDepth };
+  }
+
+  /**
+   * Move a car by (dx, dz) but only when the destination is free of static
+   * collision — separation must never push a car into a building, where the
+   * driving model would refuse every step and pin it there forever.
+   * @param {Object} s Car state to nudge.
+   * @param {number} dx X displacement.
+   * @param {number} dz Z displacement.
+   */
+  function pushIfClear(s, dx, dz) {
+    const x = s.position.x + dx;
+    const z = s.position.z + dz;
+    if (carBodyCollides(collision, x, z, s.yaw)) return;
+    s.position.x = x;
+    s.position.z = z;
+  }
+
+  /**
+   * Push overlapping cars apart (separating-axis test on the rotated
+   * rectangles, so a nose-first ram resolves by its true overlap instead of
+   * interlocking) and damp the closing speed so bumps feel solid instead of
+   * grinding. Fast bumps are recorded as impacts for the camera shake.
    */
   function separateCars() {
-    const minDist = CAR_SEPARATION_RADIUS * 2;
     for (let i = 0; i < cars.length; i++) {
       for (let j = i + 1; j < cars.length; j++) {
         const a = cars[i].state;
         const b = cars[j].state;
-        const dx = a.position.x - b.position.x;
-        const dz = a.position.z - b.position.z;
-        const distSq = dx * dx + dz * dz;
-        if (distSq >= minDist * minDist || distSq === 0) continue;
-        const dist = Math.sqrt(distSq);
-        const nx = dx / dist;
-        const nz = dz / dist;
-        const push = (minDist - dist) / 2;
-        a.position.x += nx * push;
-        a.position.z += nz * push;
-        b.position.x -= nx * push;
-        b.position.z -= nz * push;
-        const closing = (a.velocity.x - b.velocity.x) * nx + (a.velocity.z - b.velocity.z) * nz;
+        const hit = obbOverlap(a, b);
+        if (!hit) continue;
+        const push = hit.depth / 2;
+        pushIfClear(a, hit.nx * push, hit.nz * push);
+        pushIfClear(b, -hit.nx * push, -hit.nz * push);
+        const closing = (a.velocity.x - b.velocity.x) * hit.nx
+          + (a.velocity.z - b.velocity.z) * hit.nz;
         if (closing < 0) {
           const impulse = -closing / 2;
-          a.velocity.x += nx * impulse;
-          a.velocity.z += nz * impulse;
-          b.velocity.x -= nx * impulse;
-          b.velocity.z -= nz * impulse;
+          a.velocity.x += hit.nx * impulse;
+          a.velocity.z += hit.nz * impulse;
+          b.velocity.x -= hit.nx * impulse;
+          b.velocity.z -= hit.nz * impulse;
           if (-closing > IMPACT_MIN_SPEED) {
             a.impact = Math.max(a.impact, -closing);
             b.impact = Math.max(b.impact, -closing);
@@ -201,6 +270,21 @@ export function createVehicles(scene, options) {
       if (!s.occupied) {
         const drag = Math.exp(-UNOCCUPIED_DRAG * dt);
         s.velocity.multiplyScalar(drag);
+        // Integrate the shove into motion over time — a bump slides the car
+        // instead of teleporting it — gated by the same axis-separated
+        // static-collision guard the driven car uses, so it stops at walls.
+        const stepX = s.position.x + s.velocity.x * dt;
+        if (carBodyCollides(collision, stepX, s.position.z, s.yaw)) {
+          s.velocity.x = 0;
+        } else {
+          s.position.x = stepX;
+        }
+        const stepZ = s.position.z + s.velocity.z * dt;
+        if (carBodyCollides(collision, s.position.x, stepZ, s.yaw)) {
+          s.velocity.z = 0;
+        } else {
+          s.position.z = stepZ;
+        }
         const fx = Math.sin(s.yaw);
         const fz = Math.cos(s.yaw);
         s.speed = s.velocity.x * fx + s.velocity.z * fz;
@@ -239,7 +323,10 @@ export function createVehicles(scene, options) {
 
   /**
    * A safe spot to stand after leaving the car: beside the driver's door
-   * when free, otherwise the other side, behind or in front of the car.
+   * when free, otherwise the other side, behind or in front of the car — and
+   * when every door candidate is blocked (car boxed in), a widening ring
+   * search around the car for the nearest spot clear of buildings AND cars,
+   * so the player is never placed inside a wall they can't walk out of.
    * @param {Object} car The car being left.
    * @returns {{x: number, z: number, yaw: number}} Exit position and facing.
    */
@@ -261,6 +348,22 @@ export function createVehicles(scene, options) {
         return { x, z, yaw: c.yaw };
       }
     }
+    // All door candidates blocked: probe rings around the car, stepping
+    // outward, facing away from the car at each probe.
+    for (let ring = 0; ring < EXIT_RING_COUNT; ring++) {
+      const radius = EXIT_RING_START + ring * EXIT_RING_STEP;
+      for (let k = 0; k < EXIT_RING_SIDES; k++) {
+        const yaw = (k / EXIT_RING_SIDES) * Math.PI * 2;
+        const x = s.position.x + Math.sin(yaw) * radius;
+        const z = s.position.z + Math.cos(yaw) * radius;
+        if (!collision.hasCollision(x, z, 0.5) && !hasCollision(x, z, 0.45)) {
+          return { x, z, yaw };
+        }
+      }
+    }
+    // Unreachable in practice (it would take a car wedged so that every
+    // point within ~8 units sits inside geometry); kept so the function
+    // always returns a spot.
     return { x: s.position.x + candidates[0].dx, z: s.position.z + candidates[0].dz, yaw: candidates[0].yaw };
   }
 
@@ -277,8 +380,10 @@ export function createVehicles(scene, options) {
       const s = car.state;
       const dx = x - s.position.x;
       const dz = z - s.position.z;
-      // Cheap bail-out before the exact rotated-rectangle test.
-      const reach = HALF_LENGTH + radius;
+      // Cheap bail-out before the exact rotated-rectangle test. The reach is
+      // the footprint's half-diagonal, not its half-length, or corners slip
+      // past the guard.
+      const reach = HALF_DIAGONAL + radius;
       if (dx * dx + dz * dz > reach * reach) continue;
       const cos = Math.cos(s.yaw);
       const sin = Math.sin(s.yaw);

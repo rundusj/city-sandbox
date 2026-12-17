@@ -34,8 +34,34 @@ const STEER_LOCK = 0.65;
 const STEER_FADE = 0.075;
 /** How fast the steering wheel moves toward its target angle. */
 const STEER_RESPONSE = 7;
-/** Radius used when the car pushes against static city collision. */
-const CAR_BODY_RADIUS = 1.1;
+/** Radius of each collision circle (≈ half the body width). */
+const CAR_CIRCLE_RADIUS = 1.0;
+/** Collision circles ride the front/rear axle line, half the wheelbase from
+ * the centre, so nose and tail stay outside walls. A single centre circle
+ * let a head-on hit clip a full radius of nose into a building. */
+const CAR_AXLE_OFFSET = WHEELBASE / 2;
+/** Shrink step of the penetration probe used when a frame starts with the
+ * car already inside static collision (e.g. shoved there by another car). */
+const ESCAPE_PROBE_STEP = 0.125;
+
+/**
+ * Whether the car body — two circles riding the axle line — overlaps static
+ * city collision at (x, z) for the given heading. Exported so the fleet
+ * update gates shoved cars with the exact same footprint the driven car uses.
+ * @param {{hasCollision: (x: number, z: number, radius?: number) => boolean}} collision
+ *   City collision grid (called as a method, so its `this` stays bound).
+ * @param {number} x World X of the car centre.
+ * @param {number} z World Z of the car centre.
+ * @param {number} yaw Car heading (nose toward +Z when yaw is 0).
+ * @param {number} [radius] Circle radius.
+ * @returns {boolean} True when any part of the body touches a building.
+ */
+export function carBodyCollides(collision, x, z, yaw, radius = CAR_CIRCLE_RADIUS) {
+  const fx = Math.sin(yaw);
+  const fz = Math.cos(yaw);
+  return collision.hasCollision(x + fx * CAR_AXLE_OFFSET, z + fz * CAR_AXLE_OFFSET, radius)
+    || collision.hasCollision(x - fx * CAR_AXLE_OFFSET, z - fz * CAR_AXLE_OFFSET, radius);
+}
 
 /**
  * Create the arcade driving model. The model is stateless: everything it
@@ -101,17 +127,39 @@ export function createDriving() {
     s.velocity.set(fx * fwd + rx * lat, 0, fz * fwd + rz * lat);
 
     // Axis-separated movement: the car stops at walls but slides along them,
-    // exactly like the player does. Hard hits are reported for camera shake.
+    // exactly like the player does. The body is tested as two circles on the
+    // axle line so the nose and tail cannot clip into a building. Hard hits
+    // are reported for camera shake.
+    const collides = (x, z, radius = CAR_CIRCLE_RADIUS) =>
+      carBodyCollides(context.collision, x, z, s.yaw, radius);
+    // How deep the body sits inside static collision, measured as the circle
+    // shrink that would clear it (0 when free). Probes only run when a step
+    // is blocked, so the common case stays two grid queries per axis.
+    const escapeDepth = (x, z) => {
+      for (let shrink = 0; shrink <= CAR_CIRCLE_RADIUS; shrink += ESCAPE_PROBE_STEP) {
+        if (!collides(x, z, CAR_CIRCLE_RADIUS - shrink)) return shrink;
+      }
+      return CAR_CIRCLE_RADIUS + ESCAPE_PROBE_STEP;
+    };
     let impact = 0;
     const stepX = s.position.x + s.velocity.x * dt;
-    if (!context.collision.hasCollision(stepX, s.position.z, CAR_BODY_RADIUS)) {
+    if (!collides(stepX, s.position.z)) {
+      s.position.x = stepX;
+    } else if (escapeDepth(stepX, s.position.z) <= escapeDepth(s.position.x, s.position.z)) {
+      // Already overlapping a building (e.g. another car shoved us there):
+      // take any step that doesn't dig deeper — a tie keeps the car creeping
+      // (sliding along or backing out gradually) instead of being pinned
+      // inside the wall forever. A free car never enters this branch: its
+      // depth is 0 and a blocked destination always measures deeper.
       s.position.x = stepX;
     } else {
       impact = Math.max(impact, Math.abs(s.velocity.x));
       s.velocity.x = 0;
     }
     const stepZ = s.position.z + s.velocity.z * dt;
-    if (!context.collision.hasCollision(s.position.x, stepZ, CAR_BODY_RADIUS)) {
+    if (!collides(s.position.x, stepZ)) {
+      s.position.z = stepZ;
+    } else if (escapeDepth(s.position.x, stepZ) <= escapeDepth(s.position.x, s.position.z)) {
       s.position.z = stepZ;
     } else {
       impact = Math.max(impact, Math.abs(s.velocity.z));
