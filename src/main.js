@@ -73,5 +73,8 @@ try {
   init();
 } catch (error) {
   console.error(error);
-  showFatal('The city failed to start. Your browser may not support 3D graphics — try the latest Chrome or Edge and reload.');
+  showFatal(
+    'The city failed to start. Your browser may not support 3D graphics — try the latest Chrome or Edge and reload.',
+    error instanceof Error ? error.message : String(error),
+  );
 }

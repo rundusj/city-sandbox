@@ -12,12 +12,15 @@ function byId(id) {
 /**
  * Show the plain-English failure screen (never a black screen).
  * @param {string} message Human-readable explanation of what went wrong.
+ * @param {string} [detail] Optional technical reason, shown in small print to aid diagnosis.
  */
-export function showFatal(message) {
+export function showFatal(message, detail = '') {
   hideLoader();
   const card = byId('fatal');
   const text = byId('fatal-text');
-  if (text && message) text.textContent = message;
+  if (text && message) {
+    text.textContent = detail ? `${message} — technical reason: ${detail}` : message;
+  }
   if (card) card.classList.remove('hidden');
 }
 

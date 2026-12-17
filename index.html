@@ -94,10 +94,11 @@
         'Try the latest version of Chrome or Edge to play.'
       );
     } else {
-      import('./src/main.js').catch(() =>
+      import('./src/main.js').catch((error) =>
         showFatal(
           'The game files failed to load. The 3D engine is fetched from the internet, ' +
-          'so check your connection and reload the page.'
+          'so check your connection and reload the page.',
+          error instanceof Error ? error.message : String(error),
         )
       );
     }
