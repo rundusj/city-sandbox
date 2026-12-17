@@ -12,6 +12,14 @@ const ROAD_TOP = 0.05;
 const CITY_SEED = 20261217;
 /** Distance from the city centre (in blocks) where towers stop getting taller. */
 const MAX_CENTRALITY = 2;
+/** Block coordinates of the parking-lot landmark (i = X index, j = Z index). */
+const PARKING_LOT_BLOCK = { i: 2, j: 3 };
+/** Parking-lot bay layout, shared by the painted markings and the exported bays. */
+const PARKING_BAY_LINES = 10;
+const PARKING_BAY_SPACING = 2.8;
+const PARKING_BAY_FIRST_X = -13;
+const PARKING_BAY_DEPTH = 5;
+const PARKING_ROW_OFFSET = 2.5;
 
 /**
  * Deterministic pseudo-random number generator (mulberry32) so the city is
@@ -52,6 +60,7 @@ function foldToBlock(v) {
  *   worldBounds: {minX:number, maxX:number, minZ:number, maxZ:number},
  *   groundHeightAt: (x:number, z:number) => number,
  *   materials: Record<string, THREE.MeshLambertMaterial>,
+ *   parkingRows: Array<Array<{x:number, z:number, yaw:number}>>,
  *   nightLightPositions: Array<{x:number, y:number, z:number}>,
  * }} City handles shared with the other systems.
  */
@@ -149,7 +158,11 @@ export function createCity(scene) {
     }
   }
 
-  const landmarkFor = { '2,2': 'plaza', '1,2': 'park', '2,3': 'parking' };
+  const landmarkFor = {
+    '2,2': 'plaza',
+    '1,2': 'park',
+    [`${PARKING_LOT_BLOCK.i},${PARKING_LOT_BLOCK.j}`]: 'parking',
+  };
 
   for (let i = 0; i < GRID_BLOCKS; i++) {
     for (let j = 0; j < GRID_BLOCKS; j++) {
@@ -277,12 +290,25 @@ export function createCity(scene) {
   function buildParking(cx, cz, inner) {
     pushBox('road', inner * 2, SIDEWALK_TOP, inner * 2, cx, SIDEWALK_TOP / 2, cz, white);
     for (const row of [-1, 1]) {
-      for (let k = 0; k < 10; k++) {
-        const x = cx - 13 + k * 2.8;
-        pushBox('marking', 0.16, 0.02, 5, x, SIDEWALK_TOP + 0.01, cz + row * 2.5, white);
+      for (let k = 0; k < PARKING_BAY_LINES; k++) {
+        const x = cx + PARKING_BAY_FIRST_X + k * PARKING_BAY_SPACING;
+        pushBox('marking', 0.16, 0.02, PARKING_BAY_DEPTH, x, SIDEWALK_TOP + 0.01, cz + row * PARKING_ROW_OFFSET, white);
       }
     }
   }
+
+  // The parking lot's bays, exposed so the vehicle system can place cars in
+  // them without reaching into the generation logic. Row 0 is the -Z row,
+  // row 1 the +Z row; parked cars face outward, nose toward the lot edge.
+  const parkingRows = [0, 1].map((row) => {
+    const cx = (PARKING_LOT_BLOCK.i - 2) * BLOCK_PITCH;
+    const cz = (PARKING_LOT_BLOCK.j - 2) * BLOCK_PITCH;
+    return Array.from({ length: PARKING_BAY_LINES - 1 }, (_, bay) => ({
+      x: cx + PARKING_BAY_FIRST_X + PARKING_BAY_SPACING / 2 + bay * PARKING_BAY_SPACING,
+      z: cz + (row === 0 ? -PARKING_ROW_OFFSET : PARKING_ROW_OFFSET),
+      yaw: row === 0 ? Math.PI : 0,
+    }));
+  });
 
   // Street lamps on alternating sidewalk corners of every block.
   const lampMetal = new THREE.Color(1, 1, 1);
@@ -333,5 +359,5 @@ export function createCity(scene) {
     return onBlock ? SIDEWALK_TOP : ROAD_TOP;
   }
 
-  return { collision, spawnPoint, worldBounds, groundHeightAt, materials, nightLightPositions };
+  return { collision, spawnPoint, worldBounds, groundHeightAt, materials, parkingRows, nightLightPositions };
 }

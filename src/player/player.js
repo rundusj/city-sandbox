@@ -186,5 +186,30 @@ export function createPlayer(scene, world) {
     group.rotation.y = state.yaw;
   }
 
-  return { state, update };
+  return {
+    state,
+    update,
+    /**
+     * Show or hide the character — hidden while the player is driving.
+     * @param {boolean} visible Whether the character should render.
+     */
+    setVisible(visible) {
+      group.visible = visible;
+    },
+    /**
+     * Teleport the character to a world position (used when leaving a car).
+     * @param {number} x World X.
+     * @param {number} z World Z.
+     * @param {number} yaw Facing angle in radians.
+     * @param {number} groundY Ground height at the new position.
+     */
+    placeAt(x, z, yaw, groundY) {
+      velocity.set(0, 0, 0);
+      state.position.set(x, groundY, z);
+      state.yaw = yaw;
+      state.speed = 0;
+      group.position.set(x, groundY, z);
+      group.rotation.y = yaw;
+    },
+  };
 }

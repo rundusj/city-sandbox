@@ -38,3 +38,14 @@ export function showHint(visible) {
   const hint = byId('hint');
   if (hint) hint.classList.toggle('hidden', !visible);
 }
+
+/**
+ * Swap the controls hint pill's text (used to make the pill contextual:
+ * walking, near a car, or driving). No-ops when the text is unchanged so
+ * the DOM is not touched every frame.
+ * @param {string} text Full line to display inside the pill.
+ */
+export function setHintText(text) {
+  const hint = byId('hint');
+  if (hint && hint.textContent !== text) hint.textContent = text;
+}

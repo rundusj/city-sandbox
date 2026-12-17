@@ -93,6 +93,7 @@ Each milestone ships with a plain-language explanation of the concepts behind it
 | 8 | Milestone delivery, playable link each time | One big-bang release | Learning loop and visible progress demand it |
 | 9 | No audio in v1 | Include sound effects | Keep v1 focused; audio is a later polish pass |
 | 10 | Name/theme chosen at milestone 4 | Decide up front | Choose once the game's personality is visible |
+| 11 | Arcade driving: kinematic model, no physics engine (milestone 2) | Rapier/Cannon-class physics library as first written in the design; full rigid-body simulation | Keeps the instant-load promise — no new dependency or WASM download; car collision reuses the existing AABB grid the player already uses; the tuning the design asks for (quick acceleration, slidey corners, forgiving) is exactly what a kinematic model does well; a physics engine can still be swapped in later behind the same interface if crash feel ever demands it |
 
 ## Open questions
 
