@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>City Sandbox</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0e14; }
+    body { font-family: system-ui, "Segoe UI", sans-serif; }
+    #app, #app canvas { display: block; width: 100%; height: 100%; }
+    .overlay {
+      position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 18px;
+      background: #0b0e14; color: #d7e0ee; z-index: 10;
+    }
+    .spinner {
+      width: 44px; height: 44px; border-radius: 50%;
+      border: 4px solid rgba(126, 200, 255, 0.25);
+      border-top-color: #7ec8ff; animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .hint {
+      position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%);
+      background: rgba(10, 14, 22, 0.6); color: #eef4fb;
+      padding: 9px 18px; border-radius: 999px; font-size: 14px;
+      pointer-events: none; z-index: 5; white-space: nowrap;
+    }
+    .fatal-card {
+      max-width: 430px; padding: 28px 32px; border-radius: 12px;
+      background: #151b26; text-align: center;
+    }
+    .fatal-card h1 { font-size: 20px; margin: 0 0 10px; }
+    .fatal-card p { font-size: 15px; line-height: 1.5; margin: 0 0 18px; color: #b8c4d6; }
+    .fatal-card button {
+      font: inherit; font-size: 15px; padding: 9px 22px; border: 0;
+      border-radius: 8px; background: #3d8bd6; color: #fff; cursor: pointer;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <div id="loading" class="overlay">
+    <div class="spinner"></div>
+    <p>Building the city&hellip;</p>
+  </div>
+
+  <div id="hint" class="hint hidden">
+    Click to look around &middot; WASD to move &middot; Shift to sprint &middot; Esc to release the mouse
+  </div>
+
+  <div id="fatal" class="overlay hidden">
+    <div class="fatal-card">
+      <h1>The city can&rsquo;t start</h1>
+      <p id="fatal-text"></p>
+      <button type="button" onclick="location.reload()">Try again</button>
+    </div>
+  </div>
+
+  <noscript>
+    <div class="overlay">
+      <div class="fatal-card">
+        <h1>JavaScript is switched off</h1>
+        <p>This game needs JavaScript to run. Please turn it on and reload the page.</p>
+      </div>
+    </div>
+  </noscript>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.171.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.171.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import { showFatal } from './src/ui.js';
+
+    // Check 3D support before downloading the game engine, so unsupported
+    // browsers get a friendly message instead of a silent failure.
+    let gl = null;
+    try {
+      const probe = document.createElement('canvas');
+      gl = probe.getContext('webgl2') || probe.getContext('webgl');
+    } catch {
+      gl = null;
+    }
+    if (!gl) {
+      showFatal(
+        'Your browser can\u2019t display 3D graphics (WebGL is missing or turned off). ' +
+        'Try the latest version of Chrome or Edge to play.'
+      );
+    } else {
+      import('./src/main.js').catch(() =>
+        showFatal(
+          'The game files failed to load. The 3D engine is fetched from the internet, ' +
+          'so check your connection and reload the page.'
+        )
+      );
+    }
+  </script>
+</body>
+</html>
