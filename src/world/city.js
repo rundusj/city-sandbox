@@ -61,13 +61,13 @@ export function createCity(scene) {
   const collision = new CollisionGrid(24);
   /** @type {Record<string, THREE.BufferGeometry[]>} One bucket per material. */
   const batches = {
-    buildings: [], windows: [], trim: [], roads: [], sidewalks: [],
-    markings: [], plaza: [], stone: [], grass: [], foliage: [],
+    building: [], window: [], trim: [], road: [], sidewalk: [],
+    marking: [], plaza: [], stone: [], grass: [], foliage: [],
     trunk: [], pole: [], lampGlow: [],
   };
   /** Whether each batch casts shadows; everything receives by default. */
   const castShadowBatches = new Set([
-    'buildings', 'trim', 'stone', 'foliage', 'trunk', 'pole',
+    'building', 'trim', 'stone', 'foliage', 'trunk', 'pole',
   ]);
 
   /** Append a coloured box to a merge batch. */
@@ -124,11 +124,11 @@ export function createCity(scene) {
   // segments that exactly abut (never overlap) the horizontal ones.
   const lineCenters = [];
   for (let i = 0; i <= GRID_BLOCKS; i++) lineCenters.push((i - 2.5) * BLOCK_PITCH);
-  for (const z of lineCenters) pushBox('roads', 2 * 120, ROAD_TOP, 10, 0, ROAD_TOP / 2, z, new THREE.Color(1, 1, 1));
+  for (const z of lineCenters) pushBox('road', 2 * 120, ROAD_TOP, 10, 0, ROAD_TOP / 2, z, new THREE.Color(1, 1, 1));
   for (const x of lineCenters) {
     for (let s = 0; s < GRID_BLOCKS; s++) {
       const centerZ = (lineCenters[s] + lineCenters[s + 1]) / 2;
-      pushBox('roads', 10, ROAD_TOP, BLOCK_SIZE, x, ROAD_TOP / 2, centerZ, new THREE.Color(1, 1, 1));
+      pushBox('road', 10, ROAD_TOP, BLOCK_SIZE, x, ROAD_TOP / 2, centerZ, new THREE.Color(1, 1, 1));
     }
   }
 
@@ -137,14 +137,14 @@ export function createCity(scene) {
   for (const z of lineCenters) {
     for (let x = -108; x <= 108; x += 6) {
       if (lineCenters.some((l) => Math.abs(x - l) < 8)) continue;
-      pushBox('markings', 2.4, 0.02, 0.2, x, 0.06, z, white);
+      pushBox('marking', 2.4, 0.02, 0.2, x, 0.06, z, white);
     }
   }
   for (const x of lineCenters) {
     for (let s = 0; s < GRID_BLOCKS; s++) {
       const centerZ = (lineCenters[s] + lineCenters[s + 1]) / 2;
       for (let z = centerZ - 15; z <= centerZ + 15; z += 6) {
-        pushBox('markings', 0.2, 0.02, 2.4, x, 0.06, z, white);
+        pushBox('marking', 0.2, 0.02, 2.4, x, 0.06, z, white);
       }
     }
   }
@@ -158,10 +158,10 @@ export function createCity(scene) {
       const inner = BLOCK_SIZE / 2 - SIDEWALK_WIDTH;
 
       // Sidewalk ring along the block edge (a raised kerb above road level).
-      pushBox('sidewalks', BLOCK_SIZE, SIDEWALK_TOP, SIDEWALK_WIDTH, cx, SIDEWALK_TOP / 2, cz - (BLOCK_SIZE / 2 - SIDEWALK_WIDTH / 2), white);
-      pushBox('sidewalks', BLOCK_SIZE, SIDEWALK_TOP, SIDEWALK_WIDTH, cx, SIDEWALK_TOP / 2, cz + (BLOCK_SIZE / 2 - SIDEWALK_WIDTH / 2), white);
-      pushBox('sidewalks', SIDEWALK_WIDTH, SIDEWALK_TOP, BLOCK_SIZE - 2 * SIDEWALK_WIDTH, cx - (BLOCK_SIZE / 2 - SIDEWALK_WIDTH / 2), SIDEWALK_TOP / 2, cz, white);
-      pushBox('sidewalks', SIDEWALK_WIDTH, SIDEWALK_TOP, BLOCK_SIZE - 2 * SIDEWALK_WIDTH, cx + (BLOCK_SIZE / 2 - SIDEWALK_WIDTH / 2), SIDEWALK_TOP / 2, cz, white);
+      pushBox('sidewalk', BLOCK_SIZE, SIDEWALK_TOP, SIDEWALK_WIDTH, cx, SIDEWALK_TOP / 2, cz - (BLOCK_SIZE / 2 - SIDEWALK_WIDTH / 2), white);
+      pushBox('sidewalk', BLOCK_SIZE, SIDEWALK_TOP, SIDEWALK_WIDTH, cx, SIDEWALK_TOP / 2, cz + (BLOCK_SIZE / 2 - SIDEWALK_WIDTH / 2), white);
+      pushBox('sidewalk', SIDEWALK_WIDTH, SIDEWALK_TOP, BLOCK_SIZE - 2 * SIDEWALK_WIDTH, cx - (BLOCK_SIZE / 2 - SIDEWALK_WIDTH / 2), SIDEWALK_TOP / 2, cz, white);
+      pushBox('sidewalk', SIDEWALK_WIDTH, SIDEWALK_TOP, BLOCK_SIZE - 2 * SIDEWALK_WIDTH, cx + (BLOCK_SIZE / 2 - SIDEWALK_WIDTH / 2), SIDEWALK_TOP / 2, cz, white);
 
       const landmark = landmarkFor[`${i},${j}`];
       if (landmark === 'plaza') buildPlaza(cx, cz, inner);
@@ -173,7 +173,7 @@ export function createCity(scene) {
 
   function buildCityBlock(cx, cz, inner) {
     // Asphalt yard under the lots so gaps between buildings read as alleys.
-    pushBox('roads', inner * 2, SIDEWALK_TOP, inner * 2, cx, SIDEWALK_TOP / 2, cz, white);
+    pushBox('road', inner * 2, SIDEWALK_TOP, inner * 2, cx, SIDEWALK_TOP / 2, cz, white);
 
     const centrality = MAX_CENTRALITY - Math.max(
       Math.abs(Math.round(cx / BLOCK_PITCH)),
@@ -190,8 +190,8 @@ export function createCity(scene) {
         const bx = cx + lotX;
         const bz = cz + lotZ;
         const color = jitter(pick(BUILDING_COLORS));
-        pushBox('buildings', w, h, d, bx, h / 2, bz, color);
-        pushBox('buildings', w + 0.35, 0.5, d + 0.35, bx, h + 0.25, bz, shade(color, 0.55));
+        pushBox('building', w, h, d, bx, h / 2, bz, color);
+        pushBox('building', w + 0.35, 0.5, d + 0.35, bx, h + 0.25, bz, shade(color, 0.55));
         if (rng() < 0.35) {
           const clutterX = bx + (rng() - 0.5) * (w - 4);
           const clutterZ = bz + (rng() - 0.5) * (d - 4);
@@ -220,9 +220,9 @@ export function createCity(scene) {
           const along = start + c * 2.4;
           const tint = (rng() < 0.55 ? litTint : darkTint).clone().multiplyScalar(0.55 + rng() * 0.45);
           if (axis === 'x') {
-            pushBox('windows', 0.07, 1.5, 1.15, bx + sign * (w / 2 + 0.035), y, bz + along, tint);
+            pushBox('window', 0.07, 1.5, 1.15, bx + sign * (w / 2 + 0.035), y, bz + along, tint);
           } else {
-            pushBox('windows', 1.15, 1.5, 0.07, bx + along, y, bz + sign * (d / 2 + 0.035), tint);
+            pushBox('window', 1.15, 1.5, 0.07, bx + along, y, bz + sign * (d / 2 + 0.035), tint);
           }
         }
       }
@@ -275,11 +275,11 @@ export function createCity(scene) {
   }
 
   function buildParking(cx, cz, inner) {
-    pushBox('roads', inner * 2, SIDEWALK_TOP, inner * 2, cx, SIDEWALK_TOP / 2, cz, white);
+    pushBox('road', inner * 2, SIDEWALK_TOP, inner * 2, cx, SIDEWALK_TOP / 2, cz, white);
     for (const row of [-1, 1]) {
       for (let k = 0; k < 10; k++) {
         const x = cx - 13 + k * 2.8;
-        pushBox('markings', 0.16, 0.02, 5, x, SIDEWALK_TOP + 0.01, cz + row * 2.5, white);
+        pushBox('marking', 0.16, 0.02, 5, x, SIDEWALK_TOP + 0.01, cz + row * 2.5, white);
       }
     }
   }

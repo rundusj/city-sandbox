@@ -1,3 +1,5 @@
+import * as THREE from 'three';
+
 const YAW_SENSITIVITY = 0.0026;
 const PITCH_SENSITIVITY = 0.0022;
 const PITCH_MIN = -0.25;
