@@ -205,12 +205,21 @@ function colorize(geo, color) {
  */
 function createBatch() {
   const geometries = [];
+  // Verification manifest: every pushed solid records its build parameters
+  // (the caller converts district-local frames to world) so the W2 harness
+  // can audit coplanar faces on the real built geometry. Cylinders and
+  // cones are recorded too, but the audit only compares boxes.
+  const manifest = [];
+  const hexOf = (color) =>
+    (Math.round(color.r * 255) << 16) | (Math.round(color.g * 255) << 8) | Math.round(color.b * 255);
   const push = (geo, color, x, y, z) => {
     const baked = colorize(geo, color);
     baked.translate(x, y, z);
     geometries.push(baked);
   };
   return {
+    /** Build manifest of everything pushed so far (local frame). */
+    manifest,
     /**
      * Append a coloured box.
      * @param {number} w X extent. @param {number} h Y extent.
@@ -222,6 +231,7 @@ function createBatch() {
      *   (after the Y rotation) — gable roofs and chutes.
      */
     box(w, h, d, x, y, z, color, rotY = 0, rotX = 0) {
+      manifest.push({ w, h, d, x, y, z, rotY, rotX, color: hexOf(color) });
       const geo = new THREE.BoxGeometry(w, h, d);
       if (rotY) geo.rotateY(rotY);
       if (rotX) geo.rotateX(rotX);
@@ -237,6 +247,7 @@ function createBatch() {
      *   rotations (the horizontal water-saw blade and the chipper's wheels).
      */
     cylinder(rTop, rBottom, h, segments, x, y, z, color, rot = {}) {
+      manifest.push({ cyl: true, rTop, rBottom, h, segments, x, y, z, color: hexOf(color) });
       const geo = new THREE.CylinderGeometry(rTop, rBottom, h, segments);
       if (rot.rotX) geo.rotateX(rot.rotX);
       if (rot.rotZ) geo.rotateZ(rot.rotZ);
@@ -250,6 +261,7 @@ function createBatch() {
      * @param {number} z Centre Z. @param {THREE.Color} color Explicit colour.
      */
     cone(r, h, segments, x, y, z, color) {
+      manifest.push({ cone: true, r, h, segments, x, y, z, color: hexOf(color) });
       push(new THREE.ConeGeometry(r, h, segments), color, x, y, z);
     },
     /**
@@ -473,15 +485,20 @@ function buildPlaza(d) {
     cylinder(0.12, 0.18, 9, 6, px, 4.55, 38, COLOR.postDark);
     box(2.6, 1.6, 0.08, px + 1.4, 8, 38, flagColors[index]);
   });
-  // Plaza corner planters with foliage cones.
+  // Plaza corner planters with foliage cones — solid to the player like
+  // every other district prop (each registers its footprint AABB).
   for (const [px, pz] of [[-19, 25], [19, 25], [-19, 43], [19, 43]]) {
     box(4, 1, 4, px, 0.56, pz, COLOR.stonePlinth);
     cone(1.5, 2.4, 7, px, 2.3, pz, FOLIAGE_COLORS[(px + pz > 0 ? 2 : 1)]);
+    collide(px - 2, pz - 2, px + 2, pz + 2);
   }
   // Fascia sign backing on the podium's upper step (city face), and the
-  // crown backing for the giant "A".
+  // crown backing for the giant "A". The crown backing's front face sits at
+  // 15.3 — strictly proud of the tower's 15.2 glass ribs it overlaps (no
+  // coplanar pair) — and with the standard 0.26 sign-plane offset the panel
+  // rides 0.06 proud of it, the same margin as every other fascia sign.
   box(26.6, 3.7, 0.4, 0, 8.3, 19.2, COLOR.charcoal);
-  box(15.8, 15.8, 0.5, 0, 57, 14.95, COLOR.charcoal);
+  box(15.8, 15.8, 0.4, 0, 57, 15.1, COLOR.charcoal);
   collide(-23.3, -23.3, 23.3, 23.3);
 }
 
@@ -623,7 +640,10 @@ function buildLogistics(d) {
   box(31, 0.5, 11, 0, 6.75, -7, COLOR.roofGray);
   for (const dx of [-10, -3.4, 3.4, 10]) {
     box(4.8, 4.2, 0.15, dx, 2.1, -12.1, COLOR.doorLight);
-    for (const sy of [1.2, 2.1, 3]) box(4.8, 0.12, 0.2, dx, sy, -12.2, COLOR.steelDark);
+    // Scroll ribs run 0.05 narrower than the door so their side faces
+    // never sit flush with the door's (0.7-wide ribs at the full width
+    // shared the door's exact side planes).
+    for (const sy of [1.2, 2.1, 3]) box(4.7, 0.12, 0.2, dx, sy, -12.2, COLOR.steelDark);
   }
   // Fuel-style canopy on four posts, orange fascia strips.
   box(26, 0.7, 13, 5, 6.8, 6, COLOR.canopyGray);
@@ -679,16 +699,19 @@ function buildArcadia(d) {
   const { box, cylinder, collide } = d;
   // Dirt yard.
   box(46, 0.07, 42, 0, 0.035, 2, COLOR.dirt);
-  // Cabin: wood-plank walls, dark timber frame, gable roof.
+  // Cabin: wood-plank walls, dark timber frame, gable roof. The four
+  // corner posts stand proud of the 14×10 wall (±7.2/±5.2 — they used to
+  // sit at ±6.7/±4.7, fully hidden inside the wall volume).
   box(14, 6, 10, 0, 3, 0, COLOR.woodWall);
   for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) box(0.55, 6.2, 0.55, sx * 6.7, 3.1, sz * 4.7, COLOR.timber);
+    for (const sz of [-1, 1]) box(0.55, 6.2, 0.55, sx * 7.2, 3.1, sz * 5.2, COLOR.timber);
   }
-  box(14.2, 0.5, 0.55, 0, 5.95, -4.7, COLOR.timber);
-  box(14.2, 0.5, 0.55, 0, 5.95, 4.7, COLOR.timber);
-  box(0.55, 0.5, 10, -6.7, 5.95, 0, COLOR.timber);
-  box(0.55, 0.5, 10, 6.7, 5.95, 0, COLOR.timber);
-  box(1.6, 2.6, 0.15, 0, 1.3, 5.05, COLOR.doorDark);
+  // Top plates close the timber frame over the moved posts (lengths reach
+  // past the post faces so no post corner pokes out bare).
+  box(15, 0.5, 0.55, 0, 5.95, -5.2, COLOR.timber);
+  box(15, 0.5, 0.55, 0, 5.95, 5.2, COLOR.timber);
+  box(0.55, 0.5, 11, -7.2, 5.95, 0, COLOR.timber);
+  box(0.55, 0.5, 11, 7.2, 5.95, 0, COLOR.timber);  box(1.6, 2.6, 0.15, 0, 1.3, 5.05, COLOR.doorDark);
   box(1.2, 1.1, 0.12, -4, 3.2, 5.06, COLOR.windowWarm);
   box(1.2, 1.1, 0.12, 4, 3.2, 5.06, COLOR.windowWarm);
   box(15, 0.45, 6.2, 0, 7.3, -2.55, COLOR.timber, 0, -0.42);
@@ -750,12 +773,16 @@ function buildWanek(d) {
     box(0.4, 14, 0.9, 17.2, 7, -6.8 + k * 2.72, COLOR.brickDark);
   }
   box(35.2, 0.9, 17.2, 0, 14.45, 0, COLOR.whiteStone);
-  box(34.8, 1.2, 16.8, 0, 0.6, 0, COLOR.stonePlinth);
-  // Six-column portico with bases and capitals.
+  // Plinth runs 0.05 shy of the pilaster fronts (they used to share the
+  // exact −162.6 plane across each pilaster's 1.2-tall base course).
+  box(34.7, 1.2, 16.8, 0, 0.6, 0, COLOR.stonePlinth);
+  // Six-column portico with bases and capitals. The bases sit ON the
+  // entrance apron's top (0.06 — they used to hover 0.09 above it); the
+  // columns' buried feet stay hidden inside the bases.
   for (let k = 0; k < 6; k++) {
     const z = -5.15 + k * 2.06;
     cylinder(0.72, 0.78, 9.2, 10, 18, 4.75, z, COLOR.whiteStone);
-    box(1.9, 0.5, 1.9, 18, 0.4, z, COLOR.whiteStone);
+    box(1.9, 0.5, 1.9, 18, 0.31, z, COLOR.whiteStone);
     box(1.9, 0.4, 1.9, 18, 9.55, z, COLOR.whiteStone);
   }
   box(2.6, 0.9, 14, 17.6, 10.6, 0, COLOR.whiteStone);
@@ -776,8 +803,11 @@ function buildWanek(d) {
   // Front steps.
   box(6, 0.35, 3, 18.2, 0.18, 0, COLOR.stonePlinth);
   box(4.6, 0.35, 2.2, 18.4, 0.53, 0, COLOR.stonePlinth);
-  // Frieze sign backing above the columns: thin along X, long along Z.
-  box(0.4, 3, 16.5, 17.2, 12.7, 0, COLOR.charcoal);
+  // Frieze sign backing above the columns: thin along X, long along Z. Its
+  // front face stands 0.05 proud of the six pilaster fronts (the backing
+  // used to share their exact 17.4 plane — the crown "A" bug's twin) and
+  // the canvas plane rides the standard 0.06 proud of it.
+  box(0.4, 3, 16.5, 17.25, 12.7, 0, COLOR.charcoal);
   collide(-17.4, -8.4, 19.2, 8.4);
 }
 
@@ -791,12 +821,20 @@ function buildOutlet(d) {
   const { box, collide } = d;
   box(40, 8, 16, 0, 4, 0, COLOR.wallGray2);
   box(41, 0.5, 17, 0, 8.25, 0, COLOR.roofGray);
-  box(41, 1.2, 0.5, 0, 8.6, -8.1, COLOR.wallGray2);
+  // Parapet: 0.05 narrower than the roof slab (its sides used to share the
+  // roof's exact 7.5/48.5 planes) and lifted so its soffit sits 0.15 clear
+  // of the roof's (both bottoms used to lie on the same 8.0 plane).
+  box(40.9, 1.2, 0.5, 0, 8.7, -8.1, COLOR.wallGray2);
   box(41.2, 0.8, 0.4, 0, 6.9, -8.15, COLOR.orange);
-  // Storefront: wide glass strip, mullions, door frames.
+  // Storefront: wide glass strip, mullions, door frames. The mullions and
+  // frames stand 0.105 proud of the glass strip's city face (they were
+  // 0.005 — inside the z-fight band); their 0.3 depth keeps the back faces
+  // 0.045 clear of the glass's back face and buried in the wall, and the
+  // mullions run 0.05 taller/shorter than the glass band so their top and
+  // bottom faces cap clear of the glass's (all four used to be coplanar).
   box(24, 2.6, 0.15, 0, 1.9, -8.06, COLOR.glassDark);
-  for (const mx of [-6, 0, 6]) box(0.18, 2.6, 0.2, mx, 1.9, -8.04, COLOR.wallGray2);
-  for (const dx of [-9.5, 9.5]) box(1.4, 2.9, 0.2, dx, 1.45, -8.04, COLOR.charcoal);
+  for (const mx of [-6, 0, 6]) box(0.18, 2.7, 0.3, mx, 1.9, -8.09, COLOR.wallGray2);
+  for (const dx of [-9.5, 9.5]) box(1.4, 2.9, 0.3, dx, 1.45, -8.09, COLOR.charcoal);
   // Grab-box stacks by the doors.
   const grabColors = [COLOR.crate, COLOR.orange, COLOR.marking, COLOR.charcoal];
   for (const [gx, gz] of [[-14, -6.2], [16, -6.2], [-2, -6.9]]) {
@@ -812,6 +850,8 @@ function buildOutlet(d) {
   collide(-20.3, -8.3, 20.3, 8.3);
   collide(-15.2, -7, -12.8, -5.4);
   collide(14.8, -7, 17.2, -5.4);
+  // The middle grab-box stack collides like its two siblings.
+  collide(-3.2, -7.7, -0.8, -6.1);
 }
 
 /**
@@ -828,9 +868,16 @@ function buildDreamland(d) {
   cylinder(6.75, 6.75, 1.6, 8, 0, 14.8, 0, COLOR.whitePale);
   cone(8, 7, 8, 0, 19.5, 0, COLOR.orange);
   box(0.7, 1.3, 0.7, 0, 23.6, 0, COLOR.orange);
-  // Door on the NE face (toward the entrance spur).
-  const doorYaw = 3 * Math.PI / 4;
-  const doorOff = rotOffset(0, 6.6, doorYaw);
+  // Door on the NE face (toward the entrance spur). The octagon's side
+  // planes face the half-way bearings (22.5° + k·45°), so the door rotates
+  // onto the flat at 112.5° instead of straddling the 135° vertex — where
+  // the wall fell away to a 6.34 apothem on both sides of a 6.86 vertex
+  // and the door face (6.775) floated with open side gaps. Its face now
+  // lands at radius 6.30: flush with the flat at the door's top (the tower
+  // tapers 6.9→6.5, so the apothem shrinks with height) and recessed
+  // toward the sill — seated, no gaps, nothing poking through.
+  const doorYaw = 5 * Math.PI / 8;
+  const doorOff = rotOffset(0, 6.125, doorYaw);
   box(2.4, 3.2, 0.35, doorOff.x, 1.6, doorOff.z, COLOR.doorDark, doorYaw);
   // Warm windows around the tower.
   for (const wy of [Math.PI / 4, Math.PI * 0.95, Math.PI * 1.45, Math.PI * 1.95]) {
@@ -854,11 +901,14 @@ function buildDreamland(d) {
   star(-11.5, 8.6, -2.25, 0, COLOR.orange);
   star(11.5, 8.6, 2.25, Math.PI, COLOR.white);
   // Entrance sign pylon on the NE spur line: posts + backing (planes later).
-  const signOffA = rotOffset(-4.6, 0, doorYaw);
-  const signOffB = rotOffset(4.6, 0, doorYaw);
+  // The pylon keeps the district's 135° face bearing — only the door moved
+  // onto the octagon flat, so the backing stays square with its canvas.
+  const signYaw = 3 * Math.PI / 4;
+  const signOffA = rotOffset(-4.6, 0, signYaw);
+  const signOffB = rotOffset(4.6, 0, signYaw);
   box(0.3, 3.2, 0.3, 7 + signOffA.x, 1.6, -13 + signOffA.z, COLOR.postDark);
   box(0.3, 3.2, 0.3, 7 + signOffB.x, 1.6, -13 + signOffB.z, COLOR.postDark);
-  box(12.5, 3.7, 0.4, 7, 3.55, -13, COLOR.charcoal, doorYaw);
+  box(12.5, 3.7, 0.4, 7, 3.55, -13, COLOR.charcoal, signYaw);
   // Three floating beds (6–10 high), gently bobbing.
   beds(7.5, 0);
   beds(9.5, 1);
@@ -877,8 +927,11 @@ function buildDreamland(d) {
  */
 function buildAngels(d) {
   const { box, cylinder, cone, collide } = d;
-  // Lawn patch.
-  box(36, 0.06, 32, 0, 0.03, 0, COLOR.lawn);
+  // Lawn patch — its south edge sits flush with the entrance apron's far
+  // edge (world 178). It used to run 4u under the apron with both tops at
+  // exactly 0.06, a full coplanar slab overlap; now the two touch edge to
+  // edge with no shared footprint.
+  box(36, 0.06, 28, 0, 0.03, 2, COLOR.lawn);
   // Orange trellis arch entrance on the city side (north = local −Z).
   for (const ax of [-7, 7]) box(0.55, 7.8, 0.55, ax, 3.9, -14, COLOR.orange);
   for (const ay of [4.3, 4.9, 5.5]) box(14.6, 0.35, 0.35, 0, ay, -14, COLOR.orange);
@@ -905,10 +958,11 @@ function buildAngels(d) {
     box(2.3, 0.75, 0.14, bx, 1.2, bz + 0.28, COLOR.trunk);
     for (const lx of [-1, 1]) box(0.18, 0.7, 0.6, bx + lx, 0.35, bz, COLOR.trunk);
   }
-  // Donation-box stand.
+  // Donation-box stand (the slot plate stands 0.03 proud of the box front
+  // — 0.015 sat inside the coplanar fight band).
   box(0.28, 1.5, 0.28, 2, 0.75, -12, COLOR.timber);
   box(1, 0.85, 0.75, 2, 1.9, -12, COLOR.orange);
-  box(0.7, 0.08, 0.12, 2, 2.12, -11.58, COLOR.charcoal);
+  box(0.7, 0.08, 0.12, 2, 2.12, -11.595, COLOR.charcoal);
   // Sign backing across the arch top (planes mounted later).
   box(14.6, 2.6, 0.35, 0, 7.1, -14, COLOR.charcoal);
   collide(-7.6, -14.5, -6.4, -13.5);
@@ -925,18 +979,21 @@ function buildAngels(d) {
  * the nearest ring-road edge point and running `len` units outward along
  * `yaw` to the entrance apron (the two corner districts get diagonal
  * strips). The strip's centre — what the builder needs — is derived as
- * start + outward·len/2. Exported for the W2 harness.
+ * start + outward·len/2. Every `len` is tuned so the strip ENDS flush at
+ * its apron's near edge: a spur that ran under the apron left two ground
+ * slabs 0.01 apart flickering, and one that stopped short showed a bare
+ * gap. Exported for the W2 harness.
  * @type {Array<{key: string, startX: number, startZ: number, len: number, yaw: number}>}
  */
 export const SPURS = [
-  { key: 'plaza', startX: 0, startZ: -120, len: 27, yaw: Math.PI },
-  { key: 'factory', startX: 120, startZ: -85, len: 6.5, yaw: Math.PI / 2 },
+  { key: 'plaza', startX: 0, startZ: -120, len: 25, yaw: Math.PI },
+  { key: 'factory', startX: 120, startZ: -85, len: 6, yaw: Math.PI / 2 },
   { key: 'distribution', startX: 120, startZ: 105, len: 28, yaw: Math.PI / 2 },
   { key: 'logistics', startX: 95, startZ: 120, len: 18, yaw: 0 },
-  { key: 'arcadia', startX: -120, startZ: -120, len: 38, yaw: -3 * Math.PI / 4 },
-  { key: 'wanek', startX: -120, startZ: 60, len: 30, yaw: -Math.PI / 2 },
+  { key: 'arcadia', startX: -120, startZ: -120, len: 36.22, yaw: -3 * Math.PI / 4 },
+  { key: 'wanek', startX: -120, startZ: 60, len: 29, yaw: -Math.PI / 2 },
   { key: 'outlet', startX: 28, startZ: 120, len: 38, yaw: 0 },
-  { key: 'dreamland', startX: -120, startZ: 120, len: 44, yaw: -0.833 },
+  { key: 'dreamland', startX: -120, startZ: 120, len: 45.31, yaw: -0.833 },
   { key: 'angels', startX: -85, startZ: 120, len: 42, yaw: 0 },
 ];
 
@@ -950,7 +1007,11 @@ export const APRONS = [
   { key: 'factory', w: 20, d: 26, x: 136, z: -85, yaw: 0 },
   { key: 'distribution', w: 19, d: 114, x: 157.5, z: 105, yaw: 0 },
   { key: 'logistics', w: 42, d: 32, x: 95, z: 154, yaw: 0 },
-  { key: 'arcadia', w: 11, d: 11, x: -149.5, z: -149.5, yaw: Math.PI / 4 },
+  // Arcadia's apron sits inside its dirt yard (top 0.07): it rides 0.025
+  // proud of the yard instead of lying 0.01 under its top (a coplanar-band
+  // overlap across the whole pad). `y` is the slab's centre height; every
+  // other apron uses the default SLAB_HEIGHT / 2.
+  { key: 'arcadia', w: 11, d: 11, x: -149.5, z: -149.5, yaw: Math.PI / 4, y: 0.065 },
   { key: 'wanek', w: 14, d: 18, x: -156, z: 60, yaw: 0 },
   { key: 'outlet', w: 44, d: 16, x: 28, z: 166, yaw: 0 },
   { key: 'dreamland', w: 12, d: 12, x: -158, z: 154.5, yaw: -0.833 },
@@ -979,9 +1040,13 @@ export const APRONS = [
  *   update: (dt: number) => void,
  *   info: Array<{key: string, name: string, x: number, z: number, title: string,
  *     subtitle: string | null, meshes: number}>,
+ *   boxes: Array<{owner: string} & Record<string, number>>,
  * }} District handles. `glowMaterials` feeds the day/night system (district
  *   signs glow at dusk like the W1 signs); `update` bobs the floating beds;
- *   `info` is the placement summary for logic-harness verification.
+ *   `info` is the placement summary for logic-harness verification; `boxes`
+ *   is the solid-box build manifest (world coordinates, owner-tagged:
+ *   district key, `spur:<key>`, `apron:<key>` or `path`) for the harness's
+ *   coplanar-face audit.
  */
 export function createDistricts(scene, options) {
   const { collision, materials } = options;
@@ -989,6 +1054,9 @@ export function createDistricts(scene, options) {
   scene.add(layer);
   const glowMaterials = [];
   const info = [];
+  // Solid-box verification manifest (world coordinates, one entry per
+  // pushed box/cylinder/cone; spurs, aprons and paths tagged by owner).
+  const solidBoxes = [];
 
   // Shared vertex-colour materials: one for all opaque district geometry,
   // one for the translucent smoke plumes, one for the beds.
@@ -1049,6 +1117,11 @@ export function createDistricts(scene, options) {
     };
     builders[spec.key](d);
 
+    // Verification manifest: this district's solids in world coordinates.
+    for (const entry of batch.manifest) {
+      solidBoxes.push({ owner: spec.key, ...entry, x: entry.x + spec.x, z: entry.z + spec.z });
+    }
+
     const solid = batch.merged();
     if (solid) {
       const mesh = new THREE.Mesh(solid, solidMaterial);
@@ -1071,7 +1144,9 @@ export function createDistricts(scene, options) {
     const faceYaw = spec.faceYaw;
     if (spec.key === 'plaza') {
       mountSign(group, canvas, 26, 3.4, 0, 8.3, 19.2, faceYaw, {}, glowMaterials, intensity);
-      mountSign(group, drawCrownACanvas(), 15, 15, 0, 57, 14.95, faceYaw, {}, glowMaterials, 1.3);
+      // Crown backing centre 15.1 (face 15.3) → the "A" plane lands 0.06
+      // proud, and the proud 15.2 tower ribs stay strictly behind the face.
+      mountSign(group, drawCrownACanvas(), 15, 15, 0, 57, 15.1, faceYaw, {}, glowMaterials, 1.3);
     } else if (spec.key === 'factory') {
       mountSign(group, canvas, 34, 3.6, -29.2, 21, -1, faceYaw, {}, glowMaterials, intensity);
     } else if (spec.key === 'distribution') {
@@ -1081,7 +1156,7 @@ export function createDistricts(scene, options) {
     } else if (spec.key === 'arcadia') {
       mountSign(group, canvas, 9, 2.9, 14, 3.6, 9, faceYaw, { pylon: true }, glowMaterials, intensity);
     } else if (spec.key === 'wanek') {
-      mountSign(group, canvas, 16, 2.8, 17.2, 12.7, 0, faceYaw, {}, glowMaterials, intensity);
+      mountSign(group, canvas, 16, 2.8, 17.25, 12.7, 0, faceYaw, {}, glowMaterials, intensity);
     } else if (spec.key === 'outlet') {
       mountSign(group, canvas, 24, 3.4, 0, 10.4, -8.2, faceYaw, {}, glowMaterials, intensity);
       const banner = new THREE.Mesh(
@@ -1121,15 +1196,33 @@ export function createDistricts(scene, options) {
   for (const spur of SPURS) {
     const centreX = spur.startX + Math.sin(spur.yaw) * (spur.len / 2);
     const centreZ = spur.startZ + Math.cos(spur.yaw) * (spur.len / 2);
-    spurBatch.box(spur.len, 0.05, SPUR_WIDTH, centreX, 0.025, centreZ, COLOR.marking, spur.yaw);
+    // The strip's LENGTH must lie along its run direction. A box's Z extent
+    // is the axis that rotY carries onto (sin yaw, cos yaw) — the same
+    // convention every rotated sign backing uses — so the length goes in
+    // the `d` slot and the 8-width in `w`. The old call put `len` in `w`:
+    // rotateY carries local +X onto (cos yaw, −sin yaw), perpendicular to
+    // the run, so every spur rendered as a crosswise slab that stopped
+    // short of its apron (7.5–14u of bare ground) and poked back over the
+    // ring road.
+    spurBatch.box(SPUR_WIDTH, 0.05, spur.len, centreX, 0.025, centreZ, COLOR.marking, spur.yaw);
   }
   for (const apron of APRONS) {
-    apronBatch.box(apron.w, SLAB_HEIGHT, apron.d, apron.x, SLAB_HEIGHT / 2, apron.z, COLOR.marking, apron.yaw);
+    apronBatch.box(apron.w, SLAB_HEIGHT, apron.d, apron.x, apron.y ?? SLAB_HEIGHT / 2, apron.z, COLOR.marking, apron.yaw);
   }
   // Short entrance paths: Dreamland's diagonal walk to the tower door and
-  // Angels Park's gravel walk from the arch into the garden.
-  pathBatch.box(3, 0.05, 9, -166.5, 0.028, -161.5, COLOR.marking, 3 * Math.PI / 4);
-  pathBatch.box(3, 0.05, 14, -85, 0.028, 183, COLOR.marking, 0);
+  // Angels Park's gravel walk from the arch into the garden. The Angels
+  // walk rides 0.025 clear above both the apron (0.06) and the lawn (0.06)
+  // — it used to sit 0.007 under them and flicker across its 2u apron
+  // overlap; raised, it reads as the gravel path it was meant to be. The
+  // diagonal walk sits inside Arcadia's dirt yard: it drops 0.025 clear
+  // UNDER the yard top (0.07) so the two slabs no longer sit 0.017 apart,
+  // inside each other's z-fight band.
+  pathBatch.box(3, 0.05, 9, -166.5, 0.02, -161.5, COLOR.marking, 3 * Math.PI / 4);
+  pathBatch.box(3, 0.05, 14, -85, 0.06, 183, COLOR.marking, 0);
+  SPURS.forEach((spur, i) => solidBoxes.push({ owner: `spur:${spur.key}`, ...spurBatch.manifest[i] }));
+  APRONS.forEach((apron, i) => solidBoxes.push({ owner: `apron:${apron.key}`, ...apronBatch.manifest[i] }));
+  solidBoxes.push({ owner: 'path', ...pathBatch.manifest[0] });
+  solidBoxes.push({ owner: 'path', ...pathBatch.manifest[1] });
   const spurGeo = spurBatch.merged();
   if (spurGeo) {
     const spurMesh = new THREE.Mesh(spurGeo, materials.road);
@@ -1163,7 +1256,7 @@ export function createDistricts(scene, options) {
     }
   }
 
-  return { group: layer, glowMaterials, update, info };
+  return { group: layer, glowMaterials, update, info, boxes: solidBoxes };
 }
 
 /**

@@ -279,7 +279,10 @@ function init() {
     wanderer.update(dt, { x: mode.focus.position.x, z: mode.focus.position.z });
     // The Dreamland beds bob — the districts' one animated landmark.
     districts.update(dt);
-    dayNight.update(dt, mode.focus.position);
+    // The camera rides along so the sky dome is always centred on the
+    // viewer — at the ±272 corners an origin-fixed dome fell past the far
+    // plane (black sky band) and sliced the distant ground with a seam.
+    dayNight.update(dt, mode.focus.position, camera);
 
     // Contextual hint pill. The delivery loop's action prompt wins whenever
     // it is showing ("Press E to load furniture" / "Press E to deliver");

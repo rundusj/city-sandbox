@@ -82,7 +82,7 @@ const SKY_SHADER = {
  *   any extra emissive materials (e.g. the HomeStore sign) with the peak
  *   intensity each should reach at full dusk.
  * @returns {{
- *   update: (dt:number, focus: THREE.Vector3) => void,
+ *   update: (dt: number, focus: THREE.Vector3, camera?: THREE.Camera) => void,
  *   getTimeOfDay: () => number,
  * }} Day/night handle.
  */
@@ -110,8 +110,13 @@ export function createDayNight(scene, options) {
     topColor: { value: PALETTE.day.skyTop.clone() },
     bottomColor: { value: PALETTE.day.skyBottom.clone() },
   };
+  // Radius 700 (inside the camera's 800 far plane): origin-fixed, the dome
+  // sat 835 behind a camera out at the ±272 corners — past the far plane,
+  // leaving a black band and, with depthWrite off and a late draw order, a
+  // hard seam across the distant ground. 700 keeps every sky pixel inside
+  // the frustum wherever the camera goes.
   const skyMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(450, 24, 14),
+    new THREE.SphereGeometry(700, 24, 14),
     new THREE.ShaderMaterial({
       uniforms: skyUniforms,
       vertexShader: SKY_SHADER.vertexShader,
@@ -168,8 +173,14 @@ export function createDayNight(scene, options) {
    * Advance the cycle one frame and apply it to sky, fog, lights and lamps.
    * @param {number} dt Frame time in seconds.
    * @param {THREE.Vector3} focus World point the sun/shadows should track (the player).
+   * @param {THREE.Camera} [camera] The live camera. When given, the sky dome
+   *   rides with it every frame: an origin-fixed dome sat up to 835 behind a
+   *   camera at the ±272 world corners — beyond the 800 far plane — clipping
+   *   the sky to a black band and slicing the distant ground with a hard
+   *   seam where its late depthWrite-free draw overwrote it.
    */
-  function update(dt, focus) {
+  function update(dt, focus, camera) {
+    if (camera) skyMesh.position.copy(camera.position);
     dayT = (dayT + dt / DAY_LENGTH_SECONDS) % 1;
     const theta = dayT * Math.PI * 2;
     const elevation = Math.sin(theta);

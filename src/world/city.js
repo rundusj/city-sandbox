@@ -487,11 +487,17 @@ export function createCity(scene) {
   /**
    * Height of walkable ground: sidewalk level inside blocks, road level on
    * the roads. Keeps the player's feet on the surface without real terrain.
+   * Beyond the ring road's outer edge the block fold no longer means
+   * anything — out there the districts' ground treatments all sit at
+   * 0.05–0.07, so ROAD_TOP is the closest global ground. Without this early
+   * return the fold kept answering "city block" deep in the districts and
+   * characters and trucks hovered over bare ground, aprons and spur roads.
    * @param {number} x World X.
    * @param {number} z World Z.
    * @returns {number} Ground height in world units.
    */
   function groundHeightAt(x, z) {
+    if (Math.max(Math.abs(x), Math.abs(z)) > 120) return ROAD_TOP;
     const onBlock = Math.abs(foldToBlock(x)) <= BLOCK_SIZE / 2
       && Math.abs(foldToBlock(z)) <= BLOCK_SIZE / 2;
     return onBlock ? SIDEWALK_TOP : ROAD_TOP;
