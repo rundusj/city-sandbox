@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CollisionGrid } from './collision.js';
 import { createCityMaterials, BUILDING_COLORS, FOLIAGE_COLORS } from './materials.js';
 import { createAshleyStore } from './ashleyStore.js';
+import { selectDeliveryHomes } from './homes.js';
 
 const GRID_BLOCKS = 5;
 const BLOCK_SIZE = 36;
@@ -23,6 +24,9 @@ const PARKING_BAY_SPACING = 2.8;
 const PARKING_BAY_FIRST_X = -13;
 const PARKING_BAY_DEPTH = 5;
 const PARKING_ROW_OFFSET = 2.5;
+/** Distance from a building's door face to the delivery doorstep on the
+ * ground outside it (milestone-3b homes stand here). */
+const DOORSTEP_OFFSET = 1.05;
 
 /**
  * Deterministic pseudo-random number generator (mulberry32) so the city is
@@ -65,14 +69,15 @@ function foldToBlock(v) {
  *   materials: Record<string, THREE.MeshLambertMaterial>,
  *   parkingRows: Array<Array<{x:number, z:number, yaw:number}>>,
  *   nightLightPositions: Array<{x:number, y:number, z:number}>,
+ *   homes: Array<{x:number, z:number, facingYaw:number}>,
  *   ashleyStore: {
  *     position: THREE.Vector3,
  *     dockMarker: THREE.Vector3,
- *     signFace: {position: THREE.Vector3, yaw: number},
  *     truckSpot: {x:number, z:number, yaw:number},
  *     materials: Record<string, THREE.MeshLambertMaterial>,
  *   } | null,
- * }} City handles shared with the other systems. `ashleyStore` carries the
+ * }} City handles shared with the other systems. `homes` lists the milestone-3b
+ *   delivery doorsteps (never on a landmark block); `ashleyStore` carries the
  *   HomeStore landmark's dock marker, truck parking spot and the sign
  *   materials whose emissive the day/night system drives.
  */
@@ -180,6 +185,10 @@ export function createCity(scene) {
   /** Populated when the HomeStore block is built (see the return value). */
   let ashleyStore = null;
 
+  /** Every delivery doorstep the regular blocks generated, in generation
+   * order — the milestone-3b homes are stride-selected from these. */
+  const homeCandidates = [];
+
   for (let i = 0; i < GRID_BLOCKS; i++) {
     for (let j = 0; j < GRID_BLOCKS; j++) {
       const cx = (i - 2) * BLOCK_PITCH;
@@ -209,6 +218,9 @@ export function createCity(scene) {
       Math.abs(Math.round(cx / BLOCK_PITCH)),
       Math.abs(Math.round(cz / BLOCK_PITCH)),
     );
+    /** The block's buildings (skipped courtyard lots leave gaps), used after
+     * the loop to measure the alley in front of each delivery door. */
+    const lots = [];
     for (const lotX of [-inner / 2 - 0.5, inner / 2 + 0.5]) {
       for (const lotZ of [-inner / 2 - 0.5, inner / 2 + 0.5]) {
         if (rng() < 0.12) continue; // occasional gap / courtyard lot
@@ -228,10 +240,56 @@ export function createCity(scene) {
           pushBox('trim', 2 + rng() * 1.5, 1 + rng() * 1.2, 2, clutterX, h + 1.1, clutterZ, shade(color, 0.4));
         }
         addWindows(bx, bz, w, d, h);
-        addDoor(bx, bz, w, d, cx, cz);
+        const door = addDoor(bx, bz, w, d, cx, cz);
+        lots.push({ bx, bz, w, d, door });
         collision.addBox(bx - w / 2 - 0.15, bz - d / 2 - 0.15, bx + w / 2 + 0.15, bz + d / 2 + 0.15);
       }
     }
+
+    // Delivery doorsteps (milestone 3b): each door records the width of the
+    // alley it opens onto, so homes are only offered where the delivery
+    // truck can actually pull up beside the doorstep.
+    for (const lot of lots) {
+      homeCandidates.push({
+        x: lot.door.x,
+        z: lot.door.z,
+        facingYaw: lot.door.yaw,
+        alleyGap: alleyGapFor(lot, lots, cx, cz, inner),
+      });
+    }
+  }
+
+  /**
+   * Width of the alley a door opens onto. Doors face the block centre, so
+   * the alley runs between this building and its mirror across the centre
+   * (the lot on the same side, opposite row); when that mirror lot stayed
+   * empty the alley runs clear out to the sidewalk instead.
+   * @param {{bx: number, bz: number, w: number, d: number,
+   *     door: {axis: string, sign: number}}} lot Building with a door.
+   * @param {Array<{bx: number, bz: number, w: number, d: number}>} lots
+   *   Every building on the same block.
+   * @param {number} cx Block centre X.
+   * @param {number} cz Block centre Z.
+   * @param {number} inner Half-width of the block's buildable interior.
+   * @returns {number} Face-to-face alley width in world units.
+   */
+  function alleyGapFor(lot, lots, cx, cz, inner) {
+    const { bx, bz, w, d, door } = lot;
+    const mirrored = (o) => o !== lot
+      && (door.axis === 'z'
+        ? Math.abs(o.bx - bx) < 0.5 && Math.sign(o.bz - cz) === -Math.sign(bz - cz)
+        : Math.abs(o.bz - bz) < 0.5 && Math.sign(o.bx - cx) === -Math.sign(bx - cx));
+    const partner = lots.find(mirrored);
+    const face = door.axis === 'z' ? bz + door.sign * (d / 2) : bx + door.sign * (w / 2);
+    if (!partner) {
+      // No facing building: the alley runs to the block edge, always wide.
+      const edge = door.axis === 'z' ? cz + door.sign * inner : cx + door.sign * inner;
+      return Math.abs(face - edge);
+    }
+    const partnerFace = door.axis === 'z'
+      ? partner.bz - door.sign * (partner.d / 2)
+      : partner.bx - door.sign * (partner.w / 2);
+    return Math.abs(face - partnerFace);
   }
 
   function addWindows(bx, bz, w, d, h) {
@@ -259,6 +317,21 @@ export function createCity(scene) {
     }
   }
 
+  /**
+   * Place a building's door trim and return the delivery doorstep just
+   * outside it. The door always faces the block centre; the doorstep is one
+   * clear stride further out along the same facing, where a delivered piece
+   * lands (milestone 3b).
+   * @param {number} bx Building centre X.
+   * @param {number} bz Building centre Z.
+   * @param {number} w Building width (X extent).
+   * @param {number} d Building depth (Z extent).
+   * @param {number} cx Block centre X.
+   * @param {number} cz Block centre Z.
+   * @returns {{x: number, z: number, yaw: number, axis: string, sign: number}}
+   *   Doorstep position, the yaw facing away from the building, and which
+   *   face the door sits on with its outward sign.
+   */
   function addDoor(bx, bz, w, d, cx, cz) {
     const dx = cx - bx;
     const dz = cz - bz;
@@ -266,10 +339,23 @@ export function createCity(scene) {
     if (Math.abs(dx) > Math.abs(dz)) {
       const sign = Math.sign(dx) || 1;
       pushBox('trim', 0.1, 2.3, 1.4, bx + sign * (w / 2 + 0.05), 1.27, bz, dark);
-    } else {
-      const sign = Math.sign(dz) || 1;
-      pushBox('trim', 1.4, 2.3, 0.1, bx, 1.27, bz + sign * (d / 2 + 0.05), dark);
+      return {
+        x: bx + sign * (w / 2 + DOORSTEP_OFFSET),
+        z: bz,
+        yaw: Math.atan2(sign, 0),
+        axis: 'x',
+        sign,
+      };
     }
+    const sign = Math.sign(dz) || 1;
+    pushBox('trim', 1.4, 2.3, 0.1, bx, 1.27, bz + sign * (d / 2 + 0.05), dark);
+    return {
+      x: bx,
+      z: bz + sign * (d / 2 + DOORSTEP_OFFSET),
+      yaw: Math.atan2(0, sign),
+      axis: 'z',
+      sign,
+    };
   }
 
   function buildPlaza(cx, cz, inner) {
@@ -364,6 +450,11 @@ export function createCity(scene) {
   const worldBounds = { minX: -117, maxX: 117, minZ: -117, maxZ: 117 };
   const spawnPoint = new THREE.Vector3(0, SIDEWALK_TOP, 62.5);
 
+  // Delivery homes (milestone 3b): stride-selected from every regular
+  // block's doorsteps — landmark blocks never contribute candidates, since
+  // they run their own builders instead of buildCityBlock.
+  const homes = selectDeliveryHomes(homeCandidates);
+
   /**
    * Height of walkable ground: sidewalk level inside blocks, road level on
    * the roads. Keeps the player's feet on the surface without real terrain.
@@ -377,5 +468,5 @@ export function createCity(scene) {
     return onBlock ? SIDEWALK_TOP : ROAD_TOP;
   }
 
-  return { collision, spawnPoint, worldBounds, groundHeightAt, materials, parkingRows, nightLightPositions, ashleyStore };
+  return { collision, spawnPoint, worldBounds, groundHeightAt, materials, parkingRows, nightLightPositions, homes, ashleyStore };
 }

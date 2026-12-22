@@ -49,7 +49,9 @@ function dampAngle(current, target, lambda, dt) {
  * @param {{hasCollision: (x:number, z:number, radius:number) => boolean}} collision City collision grid.
  * @returns {{
  *   getYaw: () => number,
- *   update: (focus:{position: THREE.Vector3}, dt:number) => void,
+ *   update: (focus:{position: THREE.Vector3, pivotHeight?: number,
+ *     cameraDistance?: number, followYaw?: number, pitchDefault?: number},
+ *     dt:number) => void,
  *   addShake: (amount: number) => void,
  * }} Camera rig handle.
  */
@@ -89,9 +91,18 @@ export function createOrbitCamera(camera, input, collision) {
     blendT = Math.min(1, blendT + dt / FOCUS_BLEND_SECONDS);
     const eased = blendT * blendT * (3 - 2 * blendT);
 
-    // Gently settle behind the car once the mouse goes quiet.
-    if (focus.followYaw !== undefined && idleTimer >= IDLE_BEFORE_FOLLOW) {
-      rig.yaw = dampAngle(rig.yaw, focus.followYaw, FOLLOW_LAMBDA, dt);
+    // Gently settle behind the car once the mouse goes quiet: yaw drifts
+    // behind the vehicle's nose, and a focus that suggests a resting pitch
+    // (the delivery truck wants a steeper look down into its open bed)
+    // eases toward it too. Mouse movement always overrides instantly.
+    if (idleTimer >= IDLE_BEFORE_FOLLOW) {
+      if (focus.followYaw !== undefined) {
+        rig.yaw = dampAngle(rig.yaw, focus.followYaw, FOLLOW_LAMBDA, dt);
+      }
+      if (focus.pitchDefault !== undefined) {
+        rig.pitch += (focus.pitchDefault - rig.pitch) * (1 - Math.exp(-FOLLOW_LAMBDA * dt));
+        rig.pitch = Math.min(PITCH_MAX, Math.max(PITCH_MIN, rig.pitch));
+      }
     }
 
     const pivotHeight = focus.pivotHeight ?? PIVOT_HEIGHT;

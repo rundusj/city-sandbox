@@ -94,14 +94,12 @@ function createFasciaTexture() {
  * @returns {{
  *   position: THREE.Vector3,
  *   dockMarker: THREE.Vector3,
- *   signFace: {position: THREE.Vector3, yaw: number},
  *   truckSpot: {x: number, z: number, yaw: number},
  *   materials: Record<string, THREE.MeshLambertMaterial>,
  * }} Store handles shared with the other systems. `dockMarker` is where the
- *   3b loading loop will stage furniture; `truckSpot` parks the delivery
- *   truck facing outward; `materials.signBand` and `materials.wordmark`
- *   carry emissive channels the day/night system drives so the sign glows
- *   at dusk.
+ *   3b loading loop stages furniture; `truckSpot` parks the delivery truck
+ *   facing outward; `materials.signBand` and `materials.wordmark` carry
+ *   emissive channels the day/night system drives so the sign glows at dusk.
  */
 export function createAshleyStore(scene, options) {
   const { cx, cz, collision } = options;
@@ -224,7 +222,6 @@ export function createAshleyStore(scene, options) {
   return {
     position: new THREE.Vector3(cx, 0, cz),
     dockMarker,
-    signFace: { position: wordmark.position.clone(), yaw: 0 },
     // Dock-side parking: nose pointing west (-X) out of the dock for an
     // easy pull straight onto the road toward the parking lot.
     truckSpot: { x: westX - 3.9, z: cz, yaw: -Math.PI / 2 },

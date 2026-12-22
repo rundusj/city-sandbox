@@ -118,11 +118,13 @@ function buildCar(color, wheelGeometry, shared) {
  *   heights and static collision.
  * @returns {{
  *   cars: Array<{group: THREE.Group, wheels: THREE.Mesh[], frontPivots: THREE.Group[], state: Object}>,
+ *   truck: {group: THREE.Group, wheels: THREE.Mesh[], frontPivots: THREE.Group[], state: Object},
  *   update: (dt: number) => void,
  *   findNearest: (position: THREE.Vector3, maxDistance: number) => Object | null,
  *   getExitSpot: (car: Object) => {x: number, z: number, yaw: number},
  *   hasCollision: (x: number, z: number, radius?: number) => boolean,
- * }} Vehicle system handle.
+ * }} Vehicle system handle. `truck` is the Ashley delivery truck (also a
+ *   member of `cars`) — main.js hands it to the delivery system.
  */
 export function createVehicles(scene, options) {
   const { parkingRows, truckSpot, groundHeightAt, collision } = options;
@@ -171,8 +173,8 @@ export function createVehicles(scene, options) {
   // The Ashley delivery truck: exactly one, parked at the HomeStore loading
   // dock facing outward (nose toward the road) for an easy pull-out. It
   // behaves like any fleet member — same E-to-enter flow, same collision —
-  // but with its own heavy driving profile. `bedCapacity`/`bedLoad` are
-  // reserved for the milestone-3b loading loop.
+  // but with its own heavy driving profile. Its `bedCapacity` matches the
+  // three bed slots; the milestone-3b delivery system owns `bedLoad`.
   const truckVisuals = buildTruck(shared);
   const truckState = {
     position: new THREE.Vector3(truckSpot.x, groundHeightAt(truckSpot.x, truckSpot.z), truckSpot.z),
@@ -184,14 +186,15 @@ export function createVehicles(scene, options) {
     impact: 0,
     profile: TRUCK_PROFILE,
     dims: TRUCK_DIMS,
-    /** Furniture slots in the cargo box (used by the milestone-3b loop). */
-    bedCapacity: 4,
+    /** Furniture slots in the cargo bed (filled by the delivery loop). */
+    bedCapacity: 3,
     bedLoad: 0,
   };
   truckVisuals.group.position.copy(truckState.position);
   truckVisuals.group.rotation.y = truckState.yaw;
   scene.add(truckVisuals.group);
-  cars.push({ ...truckVisuals, state: truckState });
+  const truck = { ...truckVisuals, state: truckState };
+  cars.push(truck);
 
   /**
    * Project a vehicle's half-extents onto a world axis.
@@ -378,11 +381,15 @@ export function createVehicles(scene, options) {
     const cos = Math.cos(s.yaw);
     const sin = Math.sin(s.yaw);
     // Local directions: car nose is +Z, its left side is +X before rotation.
+    // Offsets scale with the vehicle's own footprint so the long delivery
+    // truck opens its doors clear of its tail, not a car length out.
+    const sideOut = s.dims.halfWidth + 0.7;
+    const endOut = s.dims.halfLength + 0.7;
     const candidates = [
-      { dx: cos * 1.8, dz: -sin * 1.8, yaw: s.yaw + Math.PI / 2 },   // left of the car
-      { dx: -cos * 1.8, dz: sin * 1.8, yaw: s.yaw - Math.PI / 2 },   // right of the car
-      { dx: -sin * 3.1, dz: -cos * 3.1, yaw: s.yaw + Math.PI },      // behind the car
-      { dx: sin * 3.1, dz: cos * 3.1, yaw: s.yaw },                  // in front of the car
+      { dx: cos * sideOut, dz: -sin * sideOut, yaw: s.yaw + Math.PI / 2 },   // left of the vehicle
+      { dx: -cos * sideOut, dz: sin * sideOut, yaw: s.yaw - Math.PI / 2 },   // right of the vehicle
+      { dx: -sin * endOut, dz: -cos * endOut, yaw: s.yaw + Math.PI },        // behind the vehicle
+      { dx: sin * endOut, dz: cos * endOut, yaw: s.yaw },                    // in front of the vehicle
     ];
     for (const c of candidates) {
       const x = s.position.x + c.dx;
@@ -442,5 +449,5 @@ export function createVehicles(scene, options) {
     return false;
   }
 
-  return { cars, update, findNearest, getExitSpot, hasCollision };
+  return { cars, truck, update, findNearest, getExitSpot, hasCollision };
 }

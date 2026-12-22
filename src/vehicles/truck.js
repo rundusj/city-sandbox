@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 
 /**
- * The Ashley delivery truck — the player's own vehicle. A box truck with a
- * white cab, a tall white cargo box carrying the "Ashley Home Delivery"
- * livery (canvas texture, drawn in-engine) and a yellow accent stripe.
- * Only the visual builder and its tuning live here; the driving model in
- * driving.js stays generic via the {@link TRUCK_PROFILE} below.
+ * The Ashley delivery truck — the player's own vehicle. A stake-bed truck:
+ * white cab, solid lower cargo walls carrying the "Ashley Home Delivery"
+ * livery (canvas texture, drawn in-engine), an open top with slim stakes so
+ * loaded furniture stays visible, and a yellow accent rail. Only the visual
+ * builder and its tuning live here; the driving model in driving.js stays
+ * generic via the {@link TRUCK_PROFILE} below.
  */
 
 /** Truck body dimensions, matching the city's human scale (a long, tall box). */
@@ -14,10 +15,19 @@ const CAB_HEIGHT = 1.55;
 const CAB_LENGTH = 1.7;
 const CAB_Z = 2.75;
 const BOX_WIDTH = 2.4;
-const BOX_HEIGHT = 2.5;
 const BOX_LENGTH = 4.3;
 const BOX_Z = -1.4;
+/** The cargo area is an open-top stake bed: a solid lower half with the
+ * "Ashley Home Delivery" livery, slim stakes above it, and a floor plate the
+ * furniture rides on (milestone 3b). `BOX_HEIGHT` from 3a remains the height
+ * the stakes reach, so the truck's silhouette is unchanged. */
+const BOX_HEIGHT = 2.5;
 const BOX_BOTTOM = 0.75;
+const BED_WALL_HEIGHT = 1.15;
+const BED_WALL_THICKNESS = 0.09;
+const STAKE_SIZE = 0.09;
+/** Stake rise above the bed walls — up to the original box roofline. */
+const STAKE_HEIGHT = BOX_HEIGHT - BED_WALL_HEIGHT;
 const CHASSIS_WIDTH = 2.1;
 const CHASSIS_HEIGHT = 0.3;
 const TRUCK_LENGTH = 7.2;
@@ -28,6 +38,20 @@ const WHEEL_HALF_TRACK = 0.98;
 const WHEEL_Z_FRONT = 2.35;
 /** Tandem rear axles (two pairs = four rear wheels). */
 const WHEEL_Z_REAR = [-1.7, -2.75];
+
+/** Where furniture sits in the bed, in truck-local coordinates (the model
+ * faces +Z, so the slots run from the tailgate toward the cab). Consumed by
+ * the milestone-3b delivery system when it loads pieces. */
+export const TRUCK_BED = Object.freeze({
+  /** Top of the bed floor plate — pieces rest here. */
+  floorY: BOX_BOTTOM + 0.08,
+  /** Three slots: tailgate-end, centre, cab-end. */
+  slots: Object.freeze([
+    Object.freeze({ x: 0, z: -2.5 }),
+    Object.freeze({ x: 0, z: -1.4 }),
+    Object.freeze({ x: 0, z: -0.3 }),
+  ]),
+});
 
 /** Truck driving profile: heavy — sluggish off the line, modest top speed,
  * a wide turning circle and planted grip (almost no drift). */
@@ -50,8 +74,12 @@ export const TRUCK_PROFILE = Object.freeze({
    * full 7.2-unit body so neither the nose nor the tail clips a wall. */
   circleRadius: 1.35,
   axleOffset: 2.3,
-  cameraPivotHeight: 2.6,
-  cameraDistance: 12,
+  cameraPivotHeight: 3.2,
+  cameraDistance: 13,
+  /** Resting camera pitch while driving (radians). The stake bed is the
+   * whole point of this truck, so the idle chase camera looks down into
+   * it. Player mouse input overrides at once. */
+  pitchDefault: 0.55,
   interactDistance: 3.8,
 });
 
@@ -67,16 +95,18 @@ const CAB_COLOR = 0xd7dbde;
 const BOX_COLOR = 0xf1f2f4;
 const ACCENT_COLOR = 0xf6be00;
 const CHASSIS_COLOR = 0x2f3338;
+const BED_FLOOR_COLOR = 0x5a4632;
 
 /**
- * Draw the "Ashley Home Delivery" livery onto an offscreen canvas: warm
- * white panel, giant yellow ASHLEY wordmark over dark HOME DELIVERY text,
- * and a yellow stripe along the bottom edge.
+ * Draw the "Ashley Home Delivery" livery onto an offscreen canvas, sized for
+ * the stake bed's solid lower wall (a long, low panel): warm white, giant
+ * yellow ASHLEY wordmark over dark HOME DELIVERY text, and a yellow stripe
+ * along the bottom edge.
  * @param {number} [width] Canvas width in pixels.
  * @param {number} [height] Canvas height in pixels.
  * @returns {HTMLCanvasElement} Canvas ready to be wrapped in a texture.
  */
-function drawLiveryCanvas(width = 1024, height = 600) {
+function drawLiveryCanvas(width = 1024, height = 274) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -86,25 +116,25 @@ function drawLiveryCanvas(width = 1024, height = 600) {
 
   // Bottom accent stripe, matching the yellow fascia trim on the store.
   ctx.fillStyle = '#f6be00';
-  ctx.fillRect(0, height - 64, width, 64);
+  ctx.fillRect(0, height - 34, width, 34);
 
   // The wordmark: per-letter tracking keeps the spacing identical everywhere.
   const wordmark = 'ASHLEY';
   ctx.fillStyle = '#f6be00';
   ctx.strokeStyle = '#17181a';
-  ctx.lineWidth = 10;
+  ctx.lineWidth = 8;
   ctx.textBaseline = 'alphabetic';
-  ctx.font = '900 190px system-ui, "Segoe UI", sans-serif';
+  ctx.font = '900 118px system-ui, "Segoe UI", sans-serif';
   const glyphWidths = [...wordmark].map((ch) => ctx.measureText(ch).width);
-  const tracking = 8;
+  const tracking = 6;
   const total = glyphWidths.reduce((sum, w) => sum + w, 0) + tracking * (wordmark.length - 1);
   let x = (width - total) / 2;
   ctx.shadowColor = 'rgba(23, 24, 26, 0.35)';
-  ctx.shadowBlur = 6;
-  ctx.shadowOffsetY = 5;
+  ctx.shadowBlur = 5;
+  ctx.shadowOffsetY = 4;
   for (let i = 0; i < wordmark.length; i++) {
-    ctx.strokeText(wordmark[i], x, 250);
-    ctx.fillText(wordmark[i], x, 250);
+    ctx.strokeText(wordmark[i], x, 128);
+    ctx.fillText(wordmark[i], x, 128);
     x += glyphWidths[i] + tracking;
   }
   ctx.shadowColor = 'transparent';
@@ -112,24 +142,25 @@ function drawLiveryCanvas(width = 1024, height = 600) {
   ctx.shadowOffsetY = 0;
 
   ctx.fillStyle = '#17181a';
-  ctx.font = '700 74px system-ui, "Segoe UI", sans-serif';
+  ctx.font = '700 44px system-ui, "Segoe UI", sans-serif';
   const subline = 'HOME DELIVERY';
   const subWidths = [...subline].map((ch) => ctx.measureText(ch).width);
-  const subTracking = 14;
+  const subTracking = 10;
   const subTotal = subWidths.reduce((sum, w) => sum + w, 0) + subTracking * (subline.length - 1);
   let sx = (width - subTotal) / 2;
   for (let i = 0; i < subline.length; i++) {
-    ctx.fillText(subline[i], sx, 400);
+    ctx.fillText(subline[i], sx, 206);
     sx += subWidths[i] + subTracking;
   }
   return canvas;
 }
 
 /**
- * Build the box truck: white cab with glass, tall white cargo box with the
- * livery on both sides, yellow accent stripe, bumper, lights and six
- * wheels (two steerable front + four rear). The model faces +Z, so
- * `group.rotation.y = yaw` aims the nose.
+ * Build the box truck as an open-top stake bed: white cab with glass, a
+ * solid lower cargo wall carrying the livery on both long sides, six slim
+ * stakes rising to the original roofline, a wooden bed floor, yellow rail
+ * cap, bumper, lights and six wheels (two steerable front + four rear). The
+ * model faces +Z, so `group.rotation.y = yaw` aims the nose.
  * @param {Record<string, THREE.MeshLambertMaterial>} shared Materials shared
  *   with the cars (tire, glass, trim, headlight, taillight).
  * @returns {{group: THREE.Group, wheels: THREE.Mesh[], frontPivots: THREE.Group[]}} Truck visuals.
@@ -140,6 +171,7 @@ export function buildTruck(shared) {
   const boxMaterial = new THREE.MeshLambertMaterial({ color: BOX_COLOR });
   const accentMaterial = new THREE.MeshLambertMaterial({ color: ACCENT_COLOR });
   const chassisMaterial = new THREE.MeshLambertMaterial({ color: CHASSIS_COLOR });
+  const bedFloorMaterial = new THREE.MeshLambertMaterial({ color: BED_FLOOR_COLOR });
   const add = (geometry, material, x, y, z, parent = group) => {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(x, y, z);
@@ -149,7 +181,7 @@ export function buildTruck(shared) {
     return mesh;
   };
 
-  // Chassis rail the cab and cargo box sit on.
+  // Chassis rail the cab and cargo bed sit on.
   add(
     new THREE.BoxGeometry(CHASSIS_WIDTH, CHASSIS_HEIGHT, TRUCK_LENGTH - 0.5),
     chassisMaterial, 0, GROUND_CLEARANCE - 0.05, 0,
@@ -166,25 +198,56 @@ export function buildTruck(shared) {
   // Yellow accent stripe along the cab skirt.
   add(new THREE.BoxGeometry(CAB_WIDTH + 0.04, 0.16, CAB_LENGTH + 0.02), accentMaterial, 0, 0.48, CAB_Z);
 
-  // Tall cargo box: livery texture on the two long sides, plain white elsewhere.
+  // Stake bed: floor plate first, then the solid lower walls (livery on the
+  // two long sides), open above. Furniture loaded in milestone 3b sits on
+  // the floor and stays in view through the open top.
   const liveryTexture = new THREE.CanvasTexture(drawLiveryCanvas());
   liveryTexture.colorSpace = THREE.SRGBColorSpace;
   liveryTexture.anisotropy = 4;
   const liveryMaterial = new THREE.MeshLambertMaterial({ map: liveryTexture });
-  const boxY = BOX_BOTTOM + BOX_HEIGHT / 2;
-  const cargoBox = new THREE.Mesh(
-    new THREE.BoxGeometry(BOX_WIDTH, BOX_HEIGHT, BOX_LENGTH),
-    [liveryMaterial, liveryMaterial, boxMaterial, boxMaterial, boxMaterial, boxMaterial],
+  const wallY = BOX_BOTTOM + BED_WALL_HEIGHT / 2;
+  const wallTop = BOX_BOTTOM + BED_WALL_HEIGHT;
+  add(
+    new THREE.BoxGeometry(BOX_WIDTH - 0.2, 0.08, BOX_LENGTH - 0.2),
+    bedFloorMaterial, 0, BOX_BOTTOM + 0.04, BOX_Z,
   );
-  cargoBox.position.set(0, boxY, BOX_Z);
-  cargoBox.castShadow = true;
-  cargoBox.receiveShadow = true;
-  group.add(cargoBox);
-  // Roof edge trim in Ashley yellow.
-  add(new THREE.BoxGeometry(BOX_WIDTH + 0.08, 0.16, BOX_LENGTH + 0.08), accentMaterial, 0, boxY + BOX_HEIGHT / 2, BOX_Z);
+  for (const side of [-1, 1]) {
+    add(
+      new THREE.BoxGeometry(BED_WALL_THICKNESS, BED_WALL_HEIGHT, BOX_LENGTH),
+      [liveryMaterial, liveryMaterial, boxMaterial, boxMaterial, boxMaterial, boxMaterial],
+      side * (BOX_WIDTH / 2 - BED_WALL_THICKNESS / 2), wallY, BOX_Z,
+    );
+    add(
+      new THREE.BoxGeometry(BOX_WIDTH - 2 * BED_WALL_THICKNESS, BED_WALL_HEIGHT, BED_WALL_THICKNESS),
+      boxMaterial,
+      0, wallY, BOX_Z + side * (BOX_LENGTH / 2 - BED_WALL_THICKNESS / 2),
+    );
+  }
+  // Yellow rail cap: a perimeter frame on the wall tops (not a slab — the
+  // bed stays open from above so loaded furniture is visible).
+  add(new THREE.BoxGeometry(0.2, 0.14, BOX_LENGTH + 0.08), accentMaterial, -(BOX_WIDTH / 2 - 0.06), wallTop + 0.07, BOX_Z);
+  add(new THREE.BoxGeometry(0.2, 0.14, BOX_LENGTH + 0.08), accentMaterial, BOX_WIDTH / 2 - 0.06, wallTop + 0.07, BOX_Z);
+  add(new THREE.BoxGeometry(BOX_WIDTH - 0.32, 0.14, 0.2), accentMaterial, 0, wallTop + 0.07, BOX_Z - (BOX_LENGTH / 2 - 0.06));
+  add(new THREE.BoxGeometry(BOX_WIDTH - 0.32, 0.14, 0.2), accentMaterial, 0, wallTop + 0.07, BOX_Z + (BOX_LENGTH / 2 - 0.06));
 
-  // Rear doors line (dark inset) and taillights at the cargo box tail.
-  add(new THREE.BoxGeometry(BOX_WIDTH + 0.02, BOX_HEIGHT - 0.4, 0.06), chassisMaterial, 0, boxY, BOX_Z - BOX_LENGTH / 2 - 0.01);
+  // Six slim stakes: the four corners plus one mid-stake per long side,
+  // rising to the original cargo-box roofline so the silhouette holds.
+  const stakeX = BOX_WIDTH / 2 - BED_WALL_THICKNESS / 2;
+  const stakeZs = [-BOX_LENGTH / 2 + BED_WALL_THICKNESS / 2, 0, BOX_LENGTH / 2 - BED_WALL_THICKNESS / 2];
+  for (const x of [-stakeX, stakeX]) {
+    for (const z of stakeZs) {
+      add(
+        new THREE.BoxGeometry(STAKE_SIZE, STAKE_HEIGHT, STAKE_SIZE),
+        chassisMaterial, x, wallTop + STAKE_HEIGHT / 2, BOX_Z + z,
+      );
+    }
+  }
+
+  // Rear doors line (dark inset on the tail wall) and taillights.
+  add(
+    new THREE.BoxGeometry(BOX_WIDTH - 0.2, BED_WALL_HEIGHT - 0.35, 0.06),
+    chassisMaterial, 0, wallY - 0.1, BOX_Z - BOX_LENGTH / 2 - 0.01,
+  );
   for (const side of [-1, 1]) {
     add(new THREE.BoxGeometry(0.36, 0.18, 0.08), shared.taillight, side * 0.8, 1.1, BOX_Z - BOX_LENGTH / 2 - 0.06);
   }

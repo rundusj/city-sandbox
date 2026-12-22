@@ -8,6 +8,7 @@ import { createDriving } from './vehicles/driving.js';
 import { createExecutives } from './npcs/executives.js';
 import { createDayNight } from './sim/daynight.js';
 import { createHud } from './hud.js';
+import { createDelivery } from './delivery.js';
 import { showFatal, hideLoader, showHint, setHintText, setupTitle } from './ui.js';
 
 /** Clamp long frames so a stall never teleports the player through walls. */
@@ -79,8 +80,16 @@ function init() {
     ],
   });
   const hud = createHud();
-  hud.setObjective('onFoot');
-  hud.setDeliveries(0);
+
+  // The delivery loop (milestone 3b): an independent system fed explicit
+  // inputs each frame — control mode, driven vehicle, E-key edge — and it
+  // owns the banners, beacons, furniture and the shift's state machine.
+  const delivery = createDelivery(scene, {
+    dockMarker: city.ashleyStore.dockMarker,
+    homes: city.homes,
+    truck: vehicles.truck,
+    hud,
+  });
 
   // The title screen is visible from the first paint; START SHIFT hides it
   // and flows into the normal click-to-lock flow (this click IS the lock
@@ -112,7 +121,6 @@ function init() {
    */
   const mode = { current: 'walk', car: null, focus: player.state };
   let eWasDown = false;
-  let hintKey = 'unlocked';
 
   /**
    * Take control of a car: the character hides, the camera glides behind
@@ -133,7 +141,6 @@ function init() {
       cameraDistance: car.state.profile.cameraDistance,
       followYaw: car.state.yaw + Math.PI,
     };
-    hud.setObjective('driving');
   }
 
   /**
@@ -153,22 +160,25 @@ function init() {
     mode.current = 'walk';
     mode.car = null;
     mode.focus = player.state;
-    hud.setObjective('onFoot');
   }
 
   /**
-   * React to the E key (edge-triggered): enter the nearest car on foot,
-   * leave the current car while driving — but only when it has stopped.
+   * Spend this frame's E press. On foot it enters the nearest vehicle. In a
+   * vehicle the delivery system decides first: when the loop offers an
+   * action (load at the dock, deliver at a beacon) or is mid-animation (E
+   * cancels), it consumes the press; otherwise E means get out — but only
+   * when the vehicle has stopped.
    * @param {Object | null} nearCar Car within reach this frame, if any.
+   * @param {boolean} ePressed True on the frame the E key goes down.
+   * @param {{actionTaken: string | null}} deliveryFrame The delivery
+   *   system's outputs for this frame.
    */
-  function handleInteract(nearCar) {
-    const eDown = input.keys.has('KeyE');
-    const pressed = eDown && !eWasDown;
-    eWasDown = eDown;
-    if (!pressed) return;
+  function handleInteract(nearCar, ePressed, deliveryFrame) {
+    if (!ePressed) return;
     if (mode.current === 'walk') {
       if (nearCar) enterCar(nearCar);
-    } else if (Math.hypot(mode.car.state.velocity.x, mode.car.state.velocity.z) < EXIT_MAX_SPEED) {
+    } else if (!deliveryFrame.actionTaken
+      && Math.hypot(mode.car.state.velocity.x, mode.car.state.velocity.z) < EXIT_MAX_SPEED) {
       // Gate on total horizontal speed, not forward speed: a car drifting
       // sideways is still moving and must not be left mid-slide.
       exitCar();
@@ -192,10 +202,24 @@ function init() {
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), MAX_FRAME_SECONDS);
 
+    // E is edge-triggered once per frame and shared by every consumer: the
+    // delivery loop may spend it (load / deliver / cancel an animation),
+    // otherwise it enters a vehicle on foot or exits one while driving.
+    const eDown = input.keys.has('KeyE');
+    const ePressed = eDown && !eWasDown;
+    eWasDown = eDown;
+
     const nearCar = mode.current === 'walk'
       ? vehicles.findNearest(player.state.position, INTERACT_DISTANCE)
       : null;
-    handleInteract(nearCar);
+    const deliveryFrame = delivery.update({
+      dt,
+      mode: mode.current,
+      vehicle: mode.car,
+      truck: vehicles.truck,
+      ePressed,
+    });
+    handleInteract(nearCar, ePressed, deliveryFrame);
 
     if (mode.current === 'drive') {
       mode.focus.followYaw = mode.car.state.yaw + Math.PI;
@@ -213,16 +237,14 @@ function init() {
     executives.update(dt);
     dayNight.update(dt, mode.focus.position);
 
-    // Contextual controls hint — only touch the DOM when the text changes.
-    // Driving state wins over the mouse-unlocked text: while behind the wheel
-    // the walk-oriented "click to look around" pill would be wrong advice.
-    const key = mode.current === 'drive'
+    // Contextual hint pill. The delivery loop's action prompt wins whenever
+    // it is showing ("Press E to load furniture" / "Press E to deliver");
+    // otherwise the pill carries the plain control hints. setHintText
+    // self-guards on unchanged text, so per-frame calls stay cheap.
+    const modeKey = mode.current === 'drive'
       ? 'drive'
       : !input.isLocked ? 'unlocked' : (nearCar ? 'enter' : 'walk');
-    if (key !== hintKey) {
-      hintKey = key;
-      setHintText(HINT_TEXT[key]);
-    }
+    setHintText(deliveryFrame.prompt ?? HINT_TEXT[modeKey]);
 
     renderer.render(scene, camera);
     frameCount += 1;
