@@ -1,12 +1,11 @@
 import * as THREE from 'three';
+import { createCharacter, animateWalk, STRIDE_RATE } from './character.js';
 
 const WALK_SPEED = 6;
 const SPRINT_SPEED = 11;
 const MOVE_SMOOTHING = 10;
 const TURN_SMOOTHING = 12;
 const PLAYER_RADIUS = 0.5;
-/** Walk-cycle phase advanced per metre travelled. */
-const STRIDE_RATE = 1.55;
 
 /**
  * Damp a yaw angle toward a target along the shortest arc.
@@ -22,81 +21,6 @@ function dampAngle(current, target, lambda, dt) {
 }
 
 /**
- * Assemble a simple boxy low-poly character facing +Z, with pivots arranged
- * so limbs rotate from shoulders and hips.
- * @returns {{group: THREE.Group, parts: Object<string, THREE.Object3D>}} Character root and animatable parts.
- */
-function buildCharacter() {
-  // Ashley delivery uniform: dark navy work jacket, yellow company cap.
-  const jacket = new THREE.MeshLambertMaterial({ color: 0x1f2733 });
-  const cap = new THREE.MeshLambertMaterial({ color: 0xf6be00 });
-  const pants = new THREE.MeshLambertMaterial({ color: 0x33507a });
-  const skin = new THREE.MeshLambertMaterial({ color: 0xdfb08c });
-  const hair = new THREE.MeshLambertMaterial({ color: 0x3a2b22 });
-  const shoes = new THREE.MeshLambertMaterial({ color: 0x22252b });
-
-  const group = new THREE.Group();
-  const body = new THREE.Group();
-  const parts = { body };
-
-  const addPart = (parent, geometry, material, x, y, z) => {
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.position.set(x, y, z);
-    mesh.castShadow = true;
-    parent.add(mesh);
-    return mesh;
-  };
-
-  addPart(body, new THREE.BoxGeometry(0.74, 0.9, 0.42), jacket, 0, 1.35, 0);
-  addPart(body, new THREE.BoxGeometry(0.48, 0.48, 0.48), skin, 0, 2.09, 0);
-  addPart(body, new THREE.BoxGeometry(0.52, 0.16, 0.52), hair, 0, 2.37, 0);
-  addPart(body, new THREE.BoxGeometry(0.56, 0.13, 0.56), cap, 0, 2.51, 0);
-  addPart(body, new THREE.BoxGeometry(0.5, 0.05, 0.2), cap, 0, 2.47, 0.36);
-
-  for (const side of [-1, 1]) {
-    const armGeometry = new THREE.BoxGeometry(0.22, 0.76, 0.22);
-    armGeometry.translate(0, -0.38, 0);
-    parts[side < 0 ? 'leftArm' : 'rightArm'] = addPart(body, armGeometry, jacket, side * 0.48, 1.68, 0);
-
-    const legGeometry = new THREE.BoxGeometry(0.26, 0.92, 0.26);
-    legGeometry.translate(0, -0.46, 0);
-    const leg = addPart(group, legGeometry, pants, side * 0.18, 0.92, 0);
-    addPart(leg, new THREE.BoxGeometry(0.3, 0.12, 0.44), shoes, 0, -0.9, 0.06);
-    parts[side < 0 ? 'leftLeg' : 'rightLeg'] = leg;
-  }
-
-  group.add(body);
-  return { group, parts };
-}
-
-/**
- * Animate the walk cycle: limbs swing with stride, the body bobs slightly,
- * and everything relaxes back to rest when the player stops.
- * @param {Object<string, THREE.Object3D>} parts Animatable parts.
- * @param {number} phase Walk-cycle phase in radians.
- * @param {number} speed Current horizontal speed.
- * @param {number} dt Frame time in seconds.
- */
-function animateCharacter(parts, phase, speed, dt) {
-  const swing = Math.min(speed / WALK_SPEED, 1.5);
-  const relax = Math.max(0, 1 - dt * 10);
-  if (swing < 0.05) {
-    for (const key of ['leftLeg', 'rightLeg', 'leftArm', 'rightArm']) {
-      parts[key].rotation.x *= relax;
-    }
-    parts.body.position.y *= relax;
-    return;
-  }
-  const amplitude = Math.min(swing, 1);
-  const s = Math.sin(phase);
-  parts.leftLeg.rotation.x = s * 0.62 * amplitude;
-  parts.rightLeg.rotation.x = -s * 0.62 * amplitude;
-  parts.leftArm.rotation.x = -s * 0.5 * amplitude;
-  parts.rightArm.rotation.x = s * 0.5 * amplitude;
-  parts.body.position.y = Math.abs(Math.cos(phase)) * 0.08 * amplitude;
-}
-
-/**
  * Create the on-foot player: mesh, movement state and per-frame update.
  * The player only touches the world through the explicit context handed to
  * {@link player.update} — no direct references to camera or sky internals.
@@ -108,7 +32,16 @@ function animateCharacter(parts, phase, speed, dt) {
  * }} Player handle.
  */
 export function createPlayer(scene, world) {
-  const { group, parts } = buildCharacter();
+  // The Ashley delivery uniform — one options set of the shared character
+  // factory: dark navy work jacket, yellow company cap.
+  const { group, parts } = createCharacter({
+    skinColor: 0xdfb08c,
+    hairColor: 0x3a2b22,
+    capColor: 0xf6be00,
+    jacketColor: 0x1f2733,
+    pantsColor: 0x33507a,
+    shoeColor: 0x22252b,
+  });
   group.position.copy(world.spawnPoint);
   scene.add(group);
 
@@ -182,7 +115,7 @@ export function createPlayer(scene, world) {
     }
 
     walkPhase += state.speed * STRIDE_RATE * dt;
-    animateCharacter(parts, walkPhase, state.speed, dt);
+    animateWalk(parts, walkPhase, state.speed, dt, WALK_SPEED);
 
     group.position.set(state.position.x, group.position.y, state.position.z);
     const groundY = worldContext.groundHeightAt(state.position.x, state.position.z);

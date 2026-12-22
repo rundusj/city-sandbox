@@ -1,0 +1,184 @@
+import { createCharacter, animateWalk, STRIDE_RATE } from '../player/character.js';
+
+/** The patroller's stately executive pace — well below the player's jog. */
+const PATROL_SPEED = 1.5;
+/** Half-length of the patrol beat along the front sidewalk (±6 units). */
+const PATROL_HALF_LENGTH = 6;
+/** How firmly the patroller swings round at the ends of his beat. */
+const PATROL_TURN_RATE = 5;
+/** Idle-breathing rate and depth — a tiny torso sine, per standing exec. */
+const BREATH_RATE = 1.7;
+const BREATH_DEPTH = 0.02;
+/** How far the store building reaches from its centre along each axis. */
+const STORE_HALF_WIDTH = 11;
+const STORE_HALF_DEPTH = 7;
+
+/**
+ * How the four visiting caricatures are dressed. Purely visual factory
+ * options — no names, just the look: two dark suits with the orange lapel
+ * pin, a bald chairman in blue, a receding director in charcoal, and a
+ * silver-haired founder in a blazer with an open collar.
+ */
+const CLOSER = {
+  hairColor: 0x3a2b22,
+  goateeColor: 0x2a2019,
+  jacketColor: 0x1f2733,
+  pantsColor: 0x1f2733,
+  shirtColor: 0xf2f2f0,
+  tieColor: 0x4a6fa5,
+  tiePatternColor: 0x7fa3cf,
+  pinColor: 0xf07818,
+};
+const CHAIRMAN = {
+  hairColor: null, // clean-shaven bald head — no hair box at all
+  jacketColor: 0x33507a,
+  pantsColor: 0x33507a,
+  shirtColor: 0xf2f2f0,
+  tieColor: 0x7a2230,
+  tiePatternColor: 0x9c4152,
+  pinColor: 0xf07818,
+};
+const DIRECTOR = {
+  hairColor: 0x8a6a48,
+  recedingHairline: true,
+  jacketColor: 0x3a3d44,
+  pantsColor: 0x3a3d44,
+  shirtColor: 0xf2f2f0,
+  tieColor: 0x6e3444,
+};
+const FOUNDER = {
+  hairColor: 0xd8d8dc,
+  jacketColor: 0x2f5288,
+  pantsColor: 0x5a5f66,
+  shirtColor: 0x9fc4e8, // open-collar light-blue shirt — deliberately no tie
+  shoeColor: 0x4a3324,
+};
+
+/**
+ * Damp a yaw angle toward a target along the shortest arc.
+ * @param {number} current Current yaw in radians.
+ * @param {number} target Target yaw in radians.
+ * @param {number} lambda Smoothing rate.
+ * @param {number} dt Frame time in seconds.
+ * @returns {number} Smoothed yaw.
+ */
+function dampAngle(current, target, lambda, dt) {
+  const delta = ((target - current + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+  return current + delta * (1 - Math.exp(-lambda * dt));
+}
+
+/**
+ * The Ashley leadership's surprise store visit: four blocky caricatures of
+ * company executives posted around the HomeStore — two conferring beside
+ * the main entrance, one watching the loading dock from beside the pad,
+ * one pacing the front sidewalk. Purely decorative: no collision boxes,
+ * no names, no interaction, and nobody standing where the truck drives.
+ * @param {Object} scene three.js scene to add the executives to.
+ * @param {{store: {position: {x: number, z: number}}, groundHeightAt: (x:number, z:number) => number}} storeInfo
+ *   The HomeStore handle (its position at the block centre) and the city's
+ *   ground-height helper.
+ * @returns {{update: (dt:number) => void}} Per-frame executive update.
+ */
+export function createExecutives(scene, storeInfo) {
+  const { store, groundHeightAt } = storeInfo;
+  const cx = store.position.x;
+  const cz = store.position.z;
+  const frontZ = cz + STORE_HALF_DEPTH;
+  const dockWallX = cx - STORE_HALF_WIDTH; // west wall, where the dock door is
+
+  const execs = [];
+  let breathClock = 0;
+
+  /**
+   * Place one executive on the ground facing a direction.
+   * @param {Object} appearance Character-factory options for this caricature.
+   * @param {number} x World X.
+   * @param {number} z World Z.
+   * @param {number} yaw Facing angle in radians.
+   * @returns {{group: Object, parts: Object<string, Object>,
+   *   yaw: number, breathOffset: number, mode: string}} Executive handle.
+   */
+  const spawnExecutive = (appearance, x, z, yaw) => {
+    const { group, parts } = createCharacter(appearance);
+    group.position.set(x, groundHeightAt(x, z), z);
+    group.rotation.y = yaw;
+    scene.add(group);
+    const exec = { group, parts, yaw, breathOffset: execs.length * 1.9, mode: 'idle' };
+    execs.push(exec);
+    return exec;
+  };
+
+  /**
+   * Yaw that turns a character at one point to face another point.
+   * @param {number} fromX Character's X.
+   * @param {number} fromZ Character's Z.
+   * @param {number} toX Target X.
+   * @param {number} toZ Target Z.
+   * @returns {number} Facing yaw in radians.
+   */
+  const faceYaw = (fromX, fromZ, toX, toZ) => Math.atan2(toX - fromX, toZ - fromZ);
+
+  // Two leaders conferring on the front apron beside the entrance doors,
+  // slightly angled toward each other. Both wear the orange lapel pin.
+  const closer = spawnExecutive(CLOSER, cx - 2.1, frontZ + 2.1, 0);
+  const chairman = spawnExecutive(CHAIRMAN, cx + 2.6, frontZ + 1.9, 0);
+  closer.yaw = faceYaw(cx - 2.1, frontZ + 2.1, cx + 2.6, frontZ + 1.9);
+  closer.group.rotation.y = closer.yaw;
+  chairman.yaw = faceYaw(cx + 2.6, frontZ + 1.9, cx - 2.1, frontZ + 2.1);
+  chairman.group.rotation.y = chairman.yaw;
+
+  // The director at the loading dock: on the sidewalk west of the pad
+  // (never on it, clear of the parked truck), watching the dock operations.
+  spawnExecutive(DIRECTOR, dockWallX - 5.7, cz + 3.4, faceYaw(dockWallX - 5.7, cz + 3.4, dockWallX, cz));
+
+  // The founder patrols the front sidewalk — the one executive in motion.
+  const patroller = spawnExecutive(FOUNDER, cx, cz + 16.5, Math.PI / 2);
+  patroller.mode = 'patrol';
+  patroller.startX = cx;
+  patroller.x = cx;
+  patroller.direction = 1;
+  patroller.walkPhase = 0;
+
+  /**
+   * Advance the patroller one frame: pace along his beat, swing round at
+   * the ends, and drive the shared walk-cycle limbs at his stately pace.
+   * @param {{group: Object, parts: Object<string, Object>,
+   *   x: number, startX: number, direction: number, yaw: number, walkPhase: number}} exec The patroller.
+   * @param {number} dt Frame time in seconds.
+   * @returns {void}
+   */
+  function updatePatroller(exec, dt) {
+    exec.x += exec.direction * PATROL_SPEED * dt;
+    if (exec.direction > 0 && exec.x >= exec.startX + PATROL_HALF_LENGTH) {
+      exec.x = exec.startX + PATROL_HALF_LENGTH;
+      exec.direction = -1;
+    } else if (exec.direction < 0 && exec.x <= exec.startX - PATROL_HALF_LENGTH) {
+      exec.x = exec.startX - PATROL_HALF_LENGTH;
+      exec.direction = 1;
+    }
+    exec.yaw = dampAngle(exec.yaw, exec.direction > 0 ? Math.PI / 2 : -Math.PI / 2, PATROL_TURN_RATE, dt);
+    exec.walkPhase += PATROL_SPEED * STRIDE_RATE * dt;
+    animateWalk(exec.parts, exec.walkPhase, PATROL_SPEED, dt, PATROL_SPEED);
+    exec.group.position.x = exec.x;
+    exec.group.rotation.y = exec.yaw;
+  }
+
+  /**
+   * Advance every executive one frame: the patroller walks his beat, the
+   * standers breathe in place (a tiny torso sine, out of phase with each
+   * other so they never bob in unison).
+   * @param {number} dt Frame time in seconds.
+   */
+  function update(dt) {
+    for (const exec of execs) {
+      if (exec.mode === 'patrol') {
+        updatePatroller(exec, dt);
+      } else {
+        exec.parts.body.position.y = Math.sin(breathClock * BREATH_RATE + exec.breathOffset) * BREATH_DEPTH;
+      }
+    }
+    breathClock += dt;
+  }
+
+  return { update };
+}

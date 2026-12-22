@@ -5,6 +5,7 @@ import { createPlayer } from './player/player.js';
 import { createOrbitCamera } from './player/orbitCamera.js';
 import { createVehicles } from './vehicles/vehicles.js';
 import { createDriving } from './vehicles/driving.js';
+import { createExecutives } from './npcs/executives.js';
 import { createDayNight } from './sim/daynight.js';
 import { createHud } from './hud.js';
 import { showFatal, hideLoader, showHint, setHintText, setupTitle } from './ui.js';
@@ -59,6 +60,13 @@ function init() {
     collision: city.collision,
   });
   const driving = createDriving();
+  // Ashley leadership's surprise store visit — an independent decorative
+  // system with its own slice of the frame loop, fed only the store handle
+  // and the city's ground helper.
+  const executives = createExecutives(scene, {
+    store: city.ashleyStore,
+    groundHeightAt: city.groundHeightAt,
+  });
   const dayNight = createDayNight(scene, {
     windowMaterial: city.materials.window,
     lampGlowMaterial: city.materials.lampGlow,
@@ -202,6 +210,7 @@ function init() {
       player.update(dt, input, playerWorld, orbit.getYaw());
     }
     vehicles.update(dt);
+    executives.update(dt);
     dayNight.update(dt, mode.focus.position);
 
     // Contextual controls hint â€” only touch the DOM when the text changes.
