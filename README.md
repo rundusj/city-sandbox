@@ -6,6 +6,8 @@ drive. No install, no login: open the link and you're playing.
 
 > Unofficial fan project — not affiliated with Ashley Furniture Industries.
 
+Access is by shift code — share the code itself, or a `?key=<shift code>` link.
+
 ## Run it locally
 
 You need [Node.js](https://nodejs.org) and an internet connection (the 3D

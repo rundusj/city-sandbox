@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Grand Delivery Ashley</title>
+  <!-- Explicit empty favicon so the browser's automatic /favicon.ico request
+       does not 404 into the console on every load. -->
+  <link rel="icon" href="data:,">
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0e14; }
     body { font-family: system-ui, "Segoe UI", sans-serif; }
@@ -86,6 +89,45 @@
     .start-btn:hover { filter: brightness(1.08); }
     .start-btn:active { transform: translateY(1px); }
 
+    /* Shift-code gate — the outermost door. Sits above every other overlay
+       and stays up until a valid code (or a ?key= link) unlocks the tab. */
+    #gate { z-index: 30; gap: 0; }
+    .gate-card {
+      display: flex; flex-direction: column; align-items: center; gap: 14px;
+      max-width: 430px; padding: 34px 40px 26px; border-radius: 12px;
+      background: #151b26; text-align: center;
+    }
+    #gate .title-glyph {
+      transform: scale(0.75); transform-origin: center bottom; margin: 0 0 -8px;
+    }
+    .gate-card h1 {
+      margin: 0; color: #f6be00; font-size: 22px; font-weight: 900;
+      letter-spacing: 0.08em;
+    }
+    .gate-sub { margin: 0; color: #b8c4d6; font-size: 15px; }
+    .gate-form { display: flex; justify-content: center; gap: 10px; margin: 4px 0 0; }
+    .gate-input {
+      font: inherit; font-size: 16px; width: 190px; padding: 10px 14px;
+      border: 1px solid #3a4149; border-radius: 8px;
+      background: #0e1116; color: #eef4fb; outline: none;
+    }
+    .gate-input:focus { border-color: #f6be00; }
+    .gate-btn {
+      font: inherit; font-size: 15px; font-weight: 800; letter-spacing: 0.06em;
+      padding: 10px 22px; border: 0; border-radius: 8px;
+      background: #f6be00; color: #17181a; cursor: pointer;
+    }
+    .gate-btn:hover { filter: brightness(1.08); }
+    .gate-btn:active { transform: translateY(1px); }
+    .gate-msg { margin: 0; min-height: 18px; font-size: 14px; color: #f28b82; }
+    @keyframes gate-shake {
+      10%, 90% { transform: translateX(-1px); }
+      20%, 80% { transform: translateX(2px); }
+      30%, 50%, 70% { transform: translateX(-4px); }
+      40%, 60% { transform: translateX(4px); }
+    }
+    .gate-card.shake { animation: gate-shake 0.45s ease; }
+
     /* HUD shell — objective banner (top centre) and delivery counter (top right). */
     .hud { position: fixed; inset: 0; pointer-events: none; z-index: 4; }
     .objective {
@@ -108,6 +150,24 @@
   <div class="hud">
     <div id="objective" class="objective"><span id="objective-text"></span></div>
     <div id="delivery" class="counter">DELIVERIES · <span id="delivery-count">0</span></div>
+  </div>
+
+  <div id="gate" class="overlay">
+    <div class="gate-card">
+      <div class="title-glyph" aria-hidden="true">
+        <div class="box"><div class="wheel w1"></div><div class="wheel w2"></div></div>
+        <div class="cab"><div class="wheel w3"></div></div>
+      </div>
+      <h1>EMPLOYEES ONLY</h1>
+      <p class="gate-sub">Enter your shift code to start delivering</p>
+      <form id="gate-form" class="gate-form" autocomplete="off">
+        <input id="gate-code" class="gate-input" type="password"
+               autocomplete="off" autocapitalize="off" autocorrect="off"
+               spellcheck="false" aria-label="Shift code" autofocus>
+        <button class="gate-btn" type="submit">UNLOCK</button>
+      </form>
+      <p id="gate-msg" class="gate-msg" role="alert" hidden></p>
+    </div>
   </div>
 
   <div id="title" class="overlay">
@@ -160,6 +220,101 @@
         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.171.0/examples/jsm/"
       }
     }
+  </script>
+
+  <script>
+    // Shift-code gate — runs before anything paints, before the game
+    // bootstrap below. A submitted code (or a ?key= link) is SHA-256 hashed
+    // in the browser and compared against the stored digest; only a match
+    // unlocks the tab, and nothing about the check is logged anywhere.
+    (function () {
+      'use strict';
+      var GATE_HASH = 'ede7faab6d1c9583ead22fc563a0891c68c30368c2dd09f565361278c03c5f8f';
+      var STORE_KEY = 'gda-unlocked';
+      var WRONG_MESSAGE = 'Wrong code \u2014 check with your supervisor';
+      var BLOCKED_MESSAGE = 'This browser can\u2019t verify shift codes \u2014 try Chrome or Edge.';
+
+      function gateEl() { return document.getElementById('gate'); }
+      function cardEl() { return document.querySelector('#gate .gate-card'); }
+      function msgEl() { return document.getElementById('gate-msg'); }
+      function inputEl() { return document.getElementById('gate-code'); }
+
+      function sessionUnlocked() {
+        try { return sessionStorage.getItem(STORE_KEY) === '1'; } catch (err) { return false; }
+      }
+
+      function markUnlocked() {
+        try { sessionStorage.setItem(STORE_KEY, '1'); } catch (err) { /* private mode */ }
+        var gate = gateEl();
+        if (gate) gate.classList.add('hidden');
+      }
+
+      function sha256Hex(text) {
+        return crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+          .then(function (buffer) {
+            var bytes = new Uint8Array(buffer);
+            var hex = '';
+            for (var i = 0; i < bytes.length; i++) hex += bytes[i].toString(16).padStart(2, '0');
+            return hex;
+          });
+      }
+
+      function showMessage(text, shake) {
+        var msg = msgEl();
+        if (msg) {
+          msg.textContent = text;
+          msg.hidden = false;
+        }
+        var card = cardEl();
+        if (card && shake) {
+          card.classList.remove('shake');
+          void card.offsetWidth; // restart the animation
+          card.classList.add('shake');
+        }
+        var input = inputEl();
+        if (input) { input.focus(); input.select(); }
+      }
+
+      // A keyed URL unlocks exactly like a typed code: the value is hashed
+      // and matched. Anything else is treated as no key at all — the gate
+      // simply stays up, with no message and nothing logged.
+      function handleKeyedEntry() {
+        var params = new URLSearchParams(location.search);
+        var keyed = params.get('key');
+        if (!keyed || !window.crypto || !crypto.subtle) return Promise.resolve(false);
+        return sha256Hex(keyed).then(function (hex) {
+          if (hex !== GATE_HASH) return false;
+          markUnlocked();
+          params.delete('key');
+          var query = params.toString();
+          history.replaceState(null, '',
+            location.pathname + (query ? '?' + query : '') + location.hash);
+          return true;
+        }, function () { return false; });
+      }
+
+      if (!sessionUnlocked()) {
+        var form = document.getElementById('gate-form');
+        if (form) {
+          form.addEventListener('submit', function (event) {
+            event.preventDefault();
+            var input = inputEl();
+            var code = input ? input.value : '';
+            if (!window.crypto || !crypto.subtle) { showMessage(BLOCKED_MESSAGE, false); return; }
+            sha256Hex(code).then(function (hex) {
+              if (hex === GATE_HASH) markUnlocked();
+              else showMessage(WRONG_MESSAGE, true);
+            }, function () { showMessage(WRONG_MESSAGE, true); });
+          });
+        }
+        handleKeyedEntry().then(function (unlocked) {
+          if (!unlocked && inputEl()) inputEl().focus();
+        });
+      } else {
+        var gate = gateEl();
+        if (gate) gate.classList.add('hidden');
+      }
+    })();
   </script>
 
   <script>

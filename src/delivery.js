@@ -404,7 +404,7 @@ export function createDelivery(scene, options) {
     } else if (s.phase === DELIVERY_PHASE.LOADING) {
       s.timer -= dt;
       const leftTheDock = truckDistanceTo(dockMarker.x, dockMarker.z) > DOCK_CANCEL_RADIUS
-        || Math.abs(truck.state.speed) > CANCEL_SPEED;
+        || truckGroundSpeed() > CANCEL_SPEED;
       if (ePressed || leftTheDock || s.timer <= 0) {
         if (s.timer > 0 && (ePressed || leftTheDock)) {
           cancelLoad();
