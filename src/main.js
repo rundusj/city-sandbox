@@ -6,6 +6,7 @@ import { createOrbitCamera } from './player/orbitCamera.js';
 import { createVehicles } from './vehicles/vehicles.js';
 import { createDriving } from './vehicles/driving.js';
 import { createExecutives } from './npcs/executives.js';
+import { createWanderer } from './npcs/wanderer.js';
 import { createDayNight } from './sim/daynight.js';
 import { createHud } from './hud.js';
 import { createDelivery } from './delivery.js';
@@ -67,6 +68,12 @@ function init() {
   // player currently is, so the execs can turn to watch them.
   const executives = createExecutives(scene, {
     store: city.ashleyStore,
+    groundHeightAt: city.groundHeightAt,
+  });
+  // Richard — the wandering executive performer — is the other decorative
+  // NPC system: he picks his own curated spot, performs an act, and
+  // relocates around the city on his own schedule.
+  const wanderer = createWanderer(scene, {
     groundHeightAt: city.groundHeightAt,
   });
   const dayNight = createDayNight(scene, {
@@ -245,6 +252,8 @@ function init() {
     // foot, or the vehicle being driven (mode.focus is the active one).
     // A plain {x, z} keeps the decorative system independent of both.
     executives.update(dt, { x: mode.focus.position.x, z: mode.focus.position.z });
+    // Richard watches (and performs for) the same watched character.
+    wanderer.update(dt, { x: mode.focus.position.x, z: mode.focus.position.z });
     dayNight.update(dt, mode.focus.position);
 
     // Contextual hint pill. The delivery loop's action prompt wins whenever

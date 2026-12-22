@@ -53,6 +53,8 @@ is reachable.)
 - HUD shell: an objective banner up top and a DELIVERIES counter — the
   stage for the delivery loop arriving in the next update.
 - Driver uniform: dark navy jacket and a yellow company cap.
+- You might spot the wandering executive performing around the city — dancing,
+  breathing fire, and other acts — turning up in new places as you deliver.
 
 ## Carried over from Milestones 1–2
 

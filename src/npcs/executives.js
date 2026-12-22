@@ -16,16 +16,14 @@ const WATCH_TURN_RATE = 3.5;
 /** How far the store building reaches from its centre along each axis. */
 const STORE_HALF_WIDTH = 11;
 const STORE_HALF_DEPTH = 7;
-/** City block pitch (36-unit block + 10-unit road): the parking lot sits
- * exactly one pitch west of the HomeStore block, at the same Z. */
-const LOT_BLOCK_PITCH = 46;
 
 /**
- * How the five visiting caricatures are dressed. Purely visual factory
+ * How the four visiting caricatures are dressed. Purely visual factory
  * options — no names, just the look: two dark suits with the orange lapel
- * pin, a bald chairman in blue, a receding director in charcoal, a
- * silver-haired founder in a blazer with an open collar, and a sandy-haired
- * operator in a near-black blazer over a plain black shirt.
+ * pin, a bald chairman in blue, a receding director in charcoal, and a
+ * silver-haired founder in a blazer with an open collar. (The fifth
+ * caricature — the sandy-haired one in near-black — left the store and now
+ * wanders the city performing; see npcs/wanderer.js.)
  */
 const CLOSER = {
   hairColor: 0x3a2b22,
@@ -61,15 +59,6 @@ const FOUNDER = {
   shirtColor: 0x9fc4e8, // open-collar light-blue shirt — deliberately no tie
   shoeColor: 0x4a3324,
 };
-const OPERATOR = {
-  hairColor: 0xbfae90, // sandy, going grey-blond, and thinning at the temples
-  recedingHairline: true,
-  goateeColor: 0x96826d, // trimmed light-brown-and-grey beard, goatee included
-  beardColor: 0x96826d,
-  jacketColor: 0x2e3036, // near-black charcoal, darker than the founder's blue
-  pantsColor: 0x2e3036,
-  shirtColor: 0x141414, // plain black open-collar shirt — no tie, no pin
-};
 
 /**
  * Damp a yaw angle toward a target along the shortest arc.
@@ -85,13 +74,13 @@ function dampAngle(current, target, lambda, dt) {
 }
 
 /**
- * The Ashley leadership's surprise store visit: five blocky caricatures of
+ * The Ashley leadership's surprise store visit: four blocky caricatures of
  * company executives posted around the HomeStore — two conferring beside
- * the main entrance, one inspecting the fleet out on the parking lot's east
- * edge (directly on the walk route from the spawn), one watching the
- * loading dock from beside the pad, one pacing the front sidewalk. Purely
- * decorative: no collision boxes, no names, no interaction, and nobody
- * standing where the truck drives.
+ * the main entrance, one inspecting the loading dock from beside the pad,
+ * one pacing the front sidewalk. Purely decorative: no collision boxes, no
+ * names, no interaction, and nobody standing where the truck drives.
+ * (The fifth, wandering member of the party performs all over the city —
+ * see wanderer.js.)
  * @param {Object} scene three.js scene to add the executives to.
  * @param {{store: {position: {x: number, z: number}}, groundHeightAt: (x:number, z:number) => number}} storeInfo
  *   The HomeStore handle (its position at the block centre) and the city's
@@ -155,16 +144,6 @@ export function createExecutives(scene, storeInfo) {
     CHAIRMAN, cx + 2.6, frontZ + 1.9,
     faceYaw(cx + 2.6, frontZ + 1.9, cx - 2.1, frontZ + 2.1),
   );
-
-  // The Operator out on the parking lot's east edge — an executive walking
-  // the lot, inspecting the fleet. The lot block sits one block pitch west
-  // of the store block; its bay markings stop 12.2 units from the lot centre
-  // and the sidewalk kerb starts 15 out, so x = +14 lands him on open apron
-  // just east of the bays, and z = +8 keeps him south of the +Z bay row.
-  // He faces west toward the parked cars, straight onto the walk route
-  // between the spawn sidewalk and the store doors — well south of the
-  // truck's westward path out of the dock.
-  spawnExecutive(OPERATOR, cx - LOT_BLOCK_PITCH + 14, cz + 8, -Math.PI / 2);
 
   // The director at the loading dock: on the sidewalk west of the pad
   // (never on it, clear of the parked truck), watching the dock operations.

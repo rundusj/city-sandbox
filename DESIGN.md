@@ -146,6 +146,13 @@ is deliberately removed.
 — rebranding mid-pivot without a title screen would leave the game nameless in
 its biggest identity change.
 
+**Decision log #14**: Richard, the wandering executive performer — the fifth
+leadership caricature (the sandy-haired Operator once parked on the lot)
+leaves the store and becomes the city's wandering performer, turning up at
+curated spots all over the map (plaza, park, lot apron, store corners, wide
+sidewalk corners) to dance, breathe fire, do jumping jacks and spin. Purely
+decorative cameo: no interaction, no collision; he relocates every 20–35 s.
+
 ## Open questions
 
 - ~~Final name and theme~~ — **resolved by the pivot**: Grand Delivery Ashley.
