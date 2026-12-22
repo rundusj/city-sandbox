@@ -20,9 +20,6 @@ import {
  * builder returns — main.js feeds them to the day/night system).
  */
 
-/** Sign ink — the near-black the fascia band and wordmark sit on. */
-export { ASHLEY_INK };
-
 /** Building dimensions: a wide, low big-box volume. */
 const BUILDING_WIDTH = 22;
 const BUILDING_DEPTH = 14;
@@ -183,7 +180,7 @@ export function createAshleyStore(scene, options) {
   box(0.18, 3, 0.16, cx + 0.9, 1.65, frontZ + 0.08, materials.wallShade);
   box(8.4, 0.28, 0.16, cx, 3.3, frontZ + 0.08, materials.wallShade);
 
-  // Loading dock on the west side: dock door, yellow stripe above it, and a
+  // Loading dock on the west side: dock door, orange stripe above it, and a
   // concrete pad flush with the ground — deliberately registered with NO
   // collision box so the truck (and the player) drive/walk straight over it.
   const westX = cx - BUILDING_WIDTH / 2;

@@ -71,7 +71,7 @@ function foldToBlock(v) {
  *   nightLightPositions: Array<{x:number, y:number, z:number}>,
  *   homes: Array<{x:number, z:number, facingYaw:number}>,
  *   signWalls: Array<{blockI:number, blockJ:number, x:number, z:number,
- *     nx:number, nz:number, halfAlong:number, top:number}>,
+ *     nx:number, nz:number, halfAlong:number}>,
  *   ashleyStore: {
  *     position: THREE.Vector3,
  *     dockMarker: THREE.Vector3,
@@ -257,13 +257,13 @@ export function createCity(scene) {
             blockI: i, blockJ: j,
             x: bx + Math.sign(lotX) * (w / 2), z: bz,
             nx: Math.sign(lotX), nz: 0,
-            halfAlong: d / 2, top: h,
+            halfAlong: d / 2,
           },
           {
             blockI: i, blockJ: j,
             x: bx, z: bz + Math.sign(lotZ) * (d / 2),
             nx: 0, nz: Math.sign(lotZ),
-            halfAlong: w / 2, top: h,
+            halfAlong: w / 2,
           },
         );
         collision.addBox(bx - w / 2 - 0.15, bz - d / 2 - 0.15, bx + w / 2 + 0.15, bz + d / 2 + 0.15);

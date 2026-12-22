@@ -4,7 +4,6 @@ import {
   ASHLEY_ORANGE_CSS,
   ASHLEY_CHARCOAL,
   ASHLEY_CHARCOAL_CSS,
-  ASHLEY_INK,
   ASHLEY_INK_CSS,
 } from '../ui/palette.js';
 
@@ -220,13 +219,17 @@ const PLAQUES = [
 function drawTracked(ctx, text, font, fill, centerX, baselineY, tracking) {
   ctx.font = font;
   ctx.fillStyle = fill;
-  const widths = [...text].map((ch) => ctx.measureText(ch).width);
-  const total = widths.reduce((sum, w) => sum + w, 0) + tracking * Math.max(0, text.length - 1);
+  // Glyphs and their widths both come from the code-point spread, so the
+  // two loops can never desync (text[i] would iterate code units instead
+  // and mis-draw any non-BMP glyph).
+  const glyphs = [...text];
+  const widths = glyphs.map((ch) => ctx.measureText(ch).width);
+  const total = widths.reduce((sum, w) => sum + w, 0) + tracking * Math.max(0, glyphs.length - 1);
   let x = centerX - total / 2;
-  for (let i = 0; i < text.length; i++) {
-    ctx.fillText(text[i], x, baselineY);
-    x += widths[i] + tracking;
-  }
+  glyphs.forEach((glyph, index) => {
+    ctx.fillText(glyph, x, baselineY);
+    x += widths[index] + tracking;
+  });
   return total;
 }
 
@@ -553,7 +556,7 @@ function createSignMaterial(canvas) {
  * by another sign on this block+face are skipped). Deterministic: the
  * candidate order comes from the city's fixed generation order.
  * @param {Array<{blockI: number, blockJ: number, x: number, z: number,
- *   nx: number, nz: number, halfAlong: number, top: number}>} signWalls
+ *   nx: number, nz: number, halfAlong: number}>} signWalls
  *   Wall candidates exported by the city builder.
  * @param {WallRequest[]} requests Preference list.
  * @param {Set<string>} usedWalls Keys of walls already carrying a sign.
@@ -593,7 +596,7 @@ function resolveWall(signWalls, requests, usedWalls) {
 function createSignMaterials() {
   return {
     post: new THREE.MeshLambertMaterial({ color: 0x2e3033 }),
-    frame: new THREE.MeshLambertMaterial({ color: 0x232425 }),
+    frame: new THREE.MeshLambertMaterial({ color: ASHLEY_CHARCOAL }),
     edge: new THREE.MeshLambertMaterial({ color: 0x1c1d1e }),
     paint: new THREE.MeshLambertMaterial({ color: ASHLEY_ORANGE }),
     scaffoldPole: new THREE.MeshLambertMaterial({ color: ASHLEY_ORANGE }),
@@ -690,40 +693,52 @@ function mountPlate(parent, canvas, w, h, x, y, z, nx, nz, shared) {
 }
 
 /**
- * Mount a freestanding double-sided plate on its own post (Todd's spot,
- * the street signpost). Two back-to-back textured planes so the text reads
- * correctly from both sides; registers no collision.
- * @param {THREE.Group} parent Group to add the post to.
+ * Mount a freestanding double-sided plate, optionally on its own post
+ * (Todd's spot) or postless on a pole the caller built (the street
+ * signpost's crossed blades). Two back-to-back textured planes so the text
+ * reads correctly from both sides; registers no collision.
+ * @param {THREE.Group} parent Group to add the plate to.
  * @param {HTMLCanvasElement} canvas Plate artwork.
  * @param {number} w Plate width in world units.
  * @param {number} h Plate height in world units.
- * @param {number} x Post base X.
+ * @param {number} x Plate base X.
  * @param {number} baseY Ground Y at the base.
- * @param {number} z Post base Z.
- * @param {number} postHeight Pole height up to the plate's underside.
+ * @param {number} z Plate base Z.
+ * @param {number} mountHeight Height from the base to the plate's
+ *   underside. With `postless` false the post is built up to exactly this
+ *   height; with `postless` true no post is built (the caller provides the
+ *   pole this plate mounts onto).
  * @param {number} nx Face normal X for the "front" plane.
  * @param {number} nz Face normal Z for the "front" plane.
  * @param {Record<string, THREE.MeshLambertMaterial>} shared Shared materials.
+ * @param {boolean} [postless=false] Skip the post. The plate planes then
+ *   sit a hair proud of the standard 0.14 post so a blade mounted on a
+ *   caller-built pole never hides behind it.
  * @returns {THREE.MeshLambertMaterial} The plate's face material.
  */
-function mountPostPlate(parent, canvas, w, h, x, baseY, z, postHeight, nx, nz, shared) {
+function mountPostPlate(parent, canvas, w, h, x, baseY, z, mountHeight, nx, nz, shared, postless = false) {
   const group = new THREE.Group();
   group.position.set(x, baseY, z);
   group.rotation.y = Math.atan2(nx, nz);
-  const post = new THREE.Mesh(
-    new THREE.BoxGeometry(0.14, postHeight, 0.14), shared.post,
-  );
-  post.position.set(0, postHeight / 2, 0);
-  post.castShadow = true;
-  group.add(post);
+  if (!postless) {
+    const post = new THREE.Mesh(
+      new THREE.BoxGeometry(0.14, mountHeight, 0.14), shared.post,
+    );
+    post.position.set(0, mountHeight / 2, 0);
+    post.castShadow = true;
+    group.add(post);
+  }
   const material = createSignMaterial(canvas);
   const geometry = new THREE.PlaneGeometry(w, h);
-  const plateY = postHeight + h / 2;
+  const plateY = mountHeight + h / 2;
+  // Postless plates sandwich the caller's 0.14-wide pole with a 0.01 gap
+  // each side, so the blade reads unbroken instead of striped by the pole.
+  const halfGap = postless ? 0.08 : 0.015;
   const front = new THREE.Mesh(geometry, material);
-  front.position.set(0, plateY, 0.015);
+  front.position.set(0, plateY, halfGap);
   front.castShadow = true;
   const back = new THREE.Mesh(geometry, material);
-  back.position.set(0, plateY, -0.015);
+  back.position.set(0, plateY, -halfGap);
   back.rotation.y = Math.PI;
   back.castShadow = true;
   group.add(front, back);
@@ -805,7 +820,9 @@ function buildToddSpot(parent, shared) {
 
 /**
  * Build the One Ashley Way street signpost beside spawn on the store-front
- * street: a dark pole with two crossed blades (double-sided textures).
+ * street: ONE dark pole carrying two crossed blades (double-sided
+ * textures). A single pole — one per blade stacked three concentric boxes
+ * that z-fought and striped the lower blade.
  * @param {THREE.Group} parent Group to add the post to.
  * @param {Record<string, THREE.MeshLambertMaterial>} shared Shared materials.
  * @returns {THREE.MeshLambertMaterial[]} Both blade materials (for glow).
@@ -820,10 +837,10 @@ function buildStreetPost(parent, shared) {
   pole.castShadow = true;
   parent.add(pole);
   const bladeA = mountPostPlate(
-    parent, drawBladeCanvas('ONE ASHLEY WAY'), 2.9, 0.62, x, 0.12, z, 2.8, 0, 1, shared,
+    parent, drawBladeCanvas('ONE ASHLEY WAY'), 2.9, 0.62, x, 0.12, z, 2.8, 0, 1, shared, true,
   );
   const bladeB = mountPostPlate(
-    parent, drawBladeCanvas('ASHLEYCRAFT SQ'), 2.5, 0.56, x, 0.12, z, 2.15, 1, 0, shared,
+    parent, drawBladeCanvas('ASHLEYCRAFT SQ'), 2.5, 0.56, x, 0.12, z, 2.15, 1, 0, shared, true,
   );
   return [bladeA, bladeB];
 }
@@ -881,7 +898,7 @@ function buildGateway(parent, shared) {
  * @param {THREE.Scene} scene Scene to add the signage to.
  * @param {{
  *   signWalls: Array<{blockI: number, blockJ: number, x: number, z: number,
- *     nx: number, nz: number, halfAlong: number, top: number}>,
+ *     nx: number, nz: number, halfAlong: number}>,
  *   store: {position: THREE.Vector3} | null,
  * }} options The city's wall candidates and the HomeStore handle (store
  *   jokes mount on its walls; null simply skips those two plates).

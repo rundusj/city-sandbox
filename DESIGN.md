@@ -146,6 +146,54 @@ is deliberately removed.
 — rebranding mid-pivot without a title screen would leave the game nameless in
 its biggest identity change.
 
+---
+
+## EXPANSION — 2026-12-22: ASHLEYCRAFT — The World of Ashley (owner's master direction)
+
+The owner supplied a full creative brief: a living, explorable Ashley universe —
+Minecraft-inspired voxel energy, unmistakably Ashley. Grand Delivery Ashley is
+NOT discarded: the delivery loop becomes the founding gameplay inside the
+growing world, and everything built keeps working while districts rise around it.
+
+**Identity change**: primary **Ashley orange #F68C2C**, secondary **charcoal
+#363534**, accents white / warm wood / glass / steel. Orange supersedes the
+yellow accent across title, gate, HUD, signage, truck livery and beacons.
+
+**Planned districts** (owner's table, verbatim intent): One Ashley Plaza (HQ
+tower) · Arcadia Origins (Founder's Workshop, sawmill) · Wanek Way (Legacy
+Hall) · Factory District (manufacturing) · Distribution Valley (DC) · Retail
+Row (the store — our HomeStore grows into this) · Outlet Alley · Dreamland
+(Hope to Dream Pavilion) · Innovation Island (AI & Technology) · Domination
+Mountain (summit hall) · Angels Park · Logistics Loop (trucking terminal).
+
+**Signature attractions**: Giant Recliner (climbable, lever → secret passage) ·
+Sofa Speedway · Distribution Maze · 1982 Portal · Domination Tower (rooftop:
+GOOD IS NEVER GOOD ENOUGH) · Legacy Systems Dungeon.
+
+**Easter eggs**: 1945 block · 1982 golden key · hidden Ashley A symbols · One
+Ashley Way sign · Sunrise newspaper stand · Angels donation tree · Hope to
+Dream chest · AshleyOS control room · AshleyCode terminal · secret executive
+conference room. Billboards and joke signs: verbatim from the owner's brief.
+
+**Phased build order (agent's judgment, joy-per-effort)**:
+| Phase | Content |
+|---|---|
+| W1 | Rebrand to ASHLEYCRAFT + orange identity; highway billboard campaign (8 slogans verbatim); joke signs (10 verbatim); department plaques (6); One Ashley Way street sign; WELCOME TO ASHLEY WORLD gateway |
+| W2 | District landmarks around the grid: One Ashley Plaza HQ, Wanek Legacy Hall, Manufacturing Plant, Distribution Center, Outlet, Hope to Dream Pavilion, Angels Park, Trucking Terminal |
+| W3 | Signature attractions: Giant Recliner (climbable + lever + passage), Domination Tower, 1982 Portal, small easter eggs (1945 block, golden key, hidden A's, donation tree, treasure chest, AshleyCode terminal) |
+| W4 | Terrain expansion: Wisconsin hills, forests, river, highway loop — the districts get land to breathe |
+| W5 | Activity layer: Sofa Speedway, Distribution Maze, Legacy Dungeon, plus the living-city NPCs (employees, shoppers) from the old Milestone 4 |
+
+**Decision log #15**: Adopt ASHLEYCRAFT as the umbrella vision; delivery loop
+is founding gameplay, not a discard. Alternatives: rebuild from scratch as a
+voxel game (rejected — throws away a verified engine and loop); keep the
+delivery game and treat the brief as PR only (rejected — the brief describes a
+world to explore, and the engine can grow into it). Build order chosen by
+joy-per-effort: signage and identity first (immediate world-transformation at
+low risk), landmarks next, attractions, then terrain and activities.
+**Decision log #16**: Palette shifts yellow → orange #F68C2C (owner's visual
+identity table supersedes the earlier yellow accent).
+
 **Decision log #14**: Richard, the wandering executive performer — the fifth
 leadership caricature (the sandy-haired Operator once parked on the lot)
 leaves the store and becomes the city's wandering performer, turning up at
