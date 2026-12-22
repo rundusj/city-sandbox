@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createCity } from './world/city.js';
+import { createSignage } from './world/signage.js';
 import { createInput } from './player/input.js';
 import { createPlayer } from './player/player.js';
 import { createOrbitCamera } from './player/orbitCamera.js';
@@ -52,6 +53,14 @@ function init() {
   const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 800);
 
   const city = createCity(scene);
+  // The W1 signage layer: billboard campaign, workplace signs, department
+  // plaques, Todd's spot, the One Ashley Way post and the spawn gateway —
+  // an independent decorative layer like the store, registering no
+  // collision so nothing ever blocks the delivery loop.
+  const signage = createSignage(scene, {
+    signWalls: city.signWalls,
+    store: city.ashleyStore,
+  });
   const input = createInput(renderer.domElement);
   const player = createPlayer(scene, city);
   const orbit = createOrbitCamera(camera, input, city.collision);
@@ -81,10 +90,12 @@ function init() {
     lampGlowMaterial: city.materials.lampGlow,
     nightLightPositions: city.nightLightPositions,
     // The HomeStore's fascia band and wordmark glow at dusk, exactly like
-    // the city's windows and street lamps do.
+    // the city's windows and street lamps do, along with the whole W1
+    // signage layer's panels and plates.
     glowMaterials: [
       { material: city.ashleyStore.materials.signBand, intensity: 0.35 },
       { material: city.ashleyStore.materials.wordmark, intensity: 1.5 },
+      ...signage.glowMaterials,
     ],
   });
   const hud = createHud();

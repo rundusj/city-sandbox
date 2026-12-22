@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createCharacter, animateWalk, STRIDE_RATE } from './character.js';
+import { ASHLEY_ORANGE } from '../ui/palette.js';
 
 const WALK_SPEED = 6;
 const SPRINT_SPEED = 11;
@@ -33,11 +34,11 @@ function dampAngle(current, target, lambda, dt) {
  */
 export function createPlayer(scene, world) {
   // The Ashley delivery uniform — one options set of the shared character
-  // factory: dark navy work jacket, yellow company cap.
+  // factory: dark navy work jacket, orange company cap.
   const { group, parts } = createCharacter({
     skinColor: 0xdfb08c,
     hairColor: 0x3a2b22,
-    capColor: 0xf6be00,
+    capColor: ASHLEY_ORANGE,
     jacketColor: 0x1f2733,
     pantsColor: 0x33507a,
     shoeColor: 0x22252b,

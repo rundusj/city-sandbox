@@ -1,9 +1,15 @@
 import * as THREE from 'three';
+import {
+  ASHLEY_ORANGE,
+  ASHLEY_ORANGE_CSS,
+  ASHLEY_INK,
+  ASHLEY_INK_CSS,
+} from '../ui/palette.js';
 
 /**
  * The Ashley HomeStore — the big-box furniture store that anchors block
  * (3,3). A wide low building with a giant canvas-textured ASHLEY wordmark
- * on a dark fascia band across the front, a yellow accent band, storefront
+ * on a dark fascia band across the front, an orange accent band, storefront
  * glass, and a loading dock on the west side facing the parking lot, where
  * the delivery truck is parked (and where the milestone-3b loading loop
  * will stage furniture).
@@ -14,8 +20,8 @@ import * as THREE from 'three';
  * builder returns — main.js feeds them to the day/night system).
  */
 
-export const ASHLEY_YELLOW = 0xf6be00;
-export const ASHLEY_INK = 0x17181a;
+/** Sign ink — the near-black the fascia band and wordmark sit on. */
+export { ASHLEY_INK };
 
 /** Building dimensions: a wide, low big-box volume. */
 const BUILDING_WIDTH = 22;
@@ -38,7 +44,7 @@ const APRON_LINE_SPACING = 3.5;
 
 /**
  * Draw the giant fascia artwork onto an offscreen canvas: near-black band,
- * huge tracked ASHLEY wordmark in Ashley yellow, and a smaller HOMESTORE
+ * huge tracked ASHLEY wordmark in brand orange, and a smaller HOMESTORE
  * subline beneath it. Letters are drawn one glyph at a time with fixed
  * tracking so the spacing is identical in every browser.
  * @param {number} [width] Canvas width in pixels.
@@ -50,7 +56,7 @@ function drawFasciaCanvas(width = 2048, height = 226) {
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#17181a';
+  ctx.fillStyle = ASHLEY_INK_CSS;
   ctx.fillRect(0, 0, width, height);
   ctx.textBaseline = 'alphabetic';
 
@@ -66,8 +72,8 @@ function drawFasciaCanvas(width = 2048, height = 226) {
     }
   };
 
-  drawTracked('ASHLEY', '900 250px system-ui, "Segoe UI", sans-serif', '#f6be00', 172, 6);
-  drawTracked('HOMESTORE', '700 46px system-ui, "Segoe UI", sans-serif', '#f6be00', 218, 18);
+  drawTracked('ASHLEY', '900 250px system-ui, "Segoe UI", sans-serif', ASHLEY_ORANGE_CSS, 172, 6);
+  drawTracked('HOMESTORE', '700 46px system-ui, "Segoe UI", sans-serif', ASHLEY_ORANGE_CSS, 218, 18);
   return canvas;
 }
 
@@ -109,14 +115,14 @@ export function createAshleyStore(scene, options) {
     wall: new THREE.MeshLambertMaterial({ color: 0xcdbfa8 }),
     wallShade: new THREE.MeshLambertMaterial({ color: 0xa89a84 }),
     roof: new THREE.MeshLambertMaterial({ color: 0x7e7a72 }),
-    /** Dark fascia band — subtle yellow emissive, driven by day/night. */
+    /** Dark fascia band — subtle orange emissive, driven by day/night. */
     signBand: new THREE.MeshLambertMaterial({
       color: ASHLEY_INK,
-      emissive: ASHLEY_YELLOW,
+      emissive: ASHLEY_ORANGE,
       emissiveIntensity: 0,
     }),
     /** The wordmark plane — the emissive map IS the artwork: dark background
-     * emits almost nothing, the yellow letters emit strongly, so the sign
+     * emits almost nothing, the orange letters emit strongly, so the sign
      * lights itself at dusk exactly like the city's windows do. */
     wordmark: new THREE.MeshLambertMaterial({
       map: fasciaTexture,
@@ -124,7 +130,7 @@ export function createAshleyStore(scene, options) {
       emissiveMap: fasciaTexture,
       emissiveIntensity: 0,
     }),
-    accent: new THREE.MeshLambertMaterial({ color: ASHLEY_YELLOW }),
+    accent: new THREE.MeshLambertMaterial({ color: ASHLEY_ORANGE }),
     glass: new THREE.MeshLambertMaterial({ color: 0x223341 }),
     concrete: new THREE.MeshLambertMaterial({ color: 0xa2a49e }),
     marking: new THREE.MeshLambertMaterial({ color: 0xd8dad0 }),
@@ -164,7 +170,7 @@ export function createAshleyStore(scene, options) {
   );
   wordmark.castShadow = false;
 
-  // Yellow accent band under the fascia (tucked tight against it), wrapping
+  // Orange accent band under the fascia (tucked tight against it), wrapping
   // the front corners.
   const accentY = BUILDING_HEIGHT - FASCIA_HEIGHT - 0.2;
   box(FASCIA_WIDTH, 0.5, 0.35, cx, accentY, frontZ + 0.13, materials.accent);
@@ -185,7 +191,7 @@ export function createAshleyStore(scene, options) {
   box(0.14, 0.35, 3.4, westX - 0.08, 3.55, cz, materials.accent);
   box(PAD_WIDTH, PAD_TOP, PAD_DEPTH, westX - PAD_WIDTH / 2 + 0.2, PAD_TOP / 2, cz, materials.concrete);
 
-  // Yellow dock marker on the pad — the 3b loading loop stages furniture here.
+  // Orange dock marker on the pad — the 3b loading loop stages furniture here.
   const dockMarker = new THREE.Vector3(westX - 1.6, PAD_TOP + 0.01, cz + 3.6);
   box(1.2, 0.02, 1.2, dockMarker.x, dockMarker.y, dockMarker.z, materials.accent);
 
@@ -197,7 +203,7 @@ export function createAshleyStore(scene, options) {
   palletStack(westX - 0.9, cz - 4.6);
   palletStack(westX - 0.9, cz + 4.6);
 
-  // Yellow safety bollards at the pad's outer corners.
+  // Orange safety bollards at the pad's outer corners.
   box(0.22, 0.9, 0.22, westX - PAD_WIDTH + 0.35, PAD_TOP + 0.45, cz - PAD_DEPTH / 2 + 0.35, materials.accent);
   box(0.22, 0.9, 0.22, westX - PAD_WIDTH + 0.35, PAD_TOP + 0.45, cz + PAD_DEPTH / 2 - 0.35, materials.accent);
 

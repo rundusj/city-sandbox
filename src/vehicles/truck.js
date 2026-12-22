@@ -1,10 +1,11 @@
 import * as THREE from 'three';
+import { ASHLEY_ORANGE, ASHLEY_ORANGE_CSS, ASHLEY_INK_CSS } from '../ui/palette.js';
 
 /**
  * The Ashley delivery truck — the player's own vehicle. A stake-bed truck:
  * white cab, solid lower cargo walls carrying the "Ashley Home Delivery"
  * livery (canvas texture, drawn in-engine), an open top with slim stakes so
- * loaded furniture stays visible, and a yellow accent rail. Only the visual
+ * loaded furniture stays visible, and an orange accent rail. Only the visual
  * builder and its tuning live here; the driving model in driving.js stays
  * generic via the {@link TRUCK_PROFILE} below.
  */
@@ -93,14 +94,14 @@ export const TRUCK_DIMS = Object.freeze({
 
 const CAB_COLOR = 0xd7dbde;
 const BOX_COLOR = 0xf1f2f4;
-const ACCENT_COLOR = 0xf6be00;
+const ACCENT_COLOR = ASHLEY_ORANGE;
 const CHASSIS_COLOR = 0x2f3338;
 const BED_FLOOR_COLOR = 0x5a4632;
 
 /**
  * Draw the "Ashley Home Delivery" livery onto an offscreen canvas, sized for
  * the stake bed's solid lower wall (a long, low panel): warm white, giant
- * yellow ASHLEY wordmark over dark HOME DELIVERY text, and a yellow stripe
+ * orange ASHLEY wordmark over dark HOME DELIVERY text, and an orange stripe
  * along the bottom edge.
  * @param {number} [width] Canvas width in pixels.
  * @param {number} [height] Canvas height in pixels.
@@ -114,14 +115,14 @@ function drawLiveryCanvas(width = 1024, height = 274) {
   ctx.fillStyle = '#f1f2f4';
   ctx.fillRect(0, 0, width, height);
 
-  // Bottom accent stripe, matching the yellow fascia trim on the store.
-  ctx.fillStyle = '#f6be00';
+  // Bottom accent stripe, matching the orange fascia trim on the store.
+  ctx.fillStyle = ASHLEY_ORANGE_CSS;
   ctx.fillRect(0, height - 34, width, 34);
 
   // The wordmark: per-letter tracking keeps the spacing identical everywhere.
   const wordmark = 'ASHLEY';
-  ctx.fillStyle = '#f6be00';
-  ctx.strokeStyle = '#17181a';
+  ctx.fillStyle = ASHLEY_ORANGE_CSS;
+  ctx.strokeStyle = ASHLEY_INK_CSS;
   ctx.lineWidth = 8;
   ctx.textBaseline = 'alphabetic';
   ctx.font = '900 118px system-ui, "Segoe UI", sans-serif';
@@ -158,7 +159,7 @@ function drawLiveryCanvas(width = 1024, height = 274) {
 /**
  * Build the box truck as an open-top stake bed: white cab with glass, a
  * solid lower cargo wall carrying the livery on both long sides, six slim
- * stakes rising to the original roofline, a wooden bed floor, yellow rail
+ * stakes rising to the original roofline, a wooden bed floor, orange rail
  * cap, bumper, lights and six wheels (two steerable front + four rear). The
  * model faces +Z, so `group.rotation.y = yaw` aims the nose.
  * @param {Record<string, THREE.MeshLambertMaterial>} shared Materials shared
@@ -195,7 +196,7 @@ export function buildTruck(shared) {
   for (const side of [-1, 1]) {
     add(new THREE.BoxGeometry(0.34, 0.16, 0.08), shared.headlight, side * 0.7, 0.72, CAB_Z + CAB_LENGTH / 2 + 0.02);
   }
-  // Yellow accent stripe along the cab skirt.
+  // Orange accent stripe along the cab skirt.
   add(new THREE.BoxGeometry(CAB_WIDTH + 0.04, 0.16, CAB_LENGTH + 0.02), accentMaterial, 0, 0.48, CAB_Z);
 
   // Stake bed: floor plate first, then the solid lower walls (livery on the
@@ -223,7 +224,7 @@ export function buildTruck(shared) {
       0, wallY, BOX_Z + side * (BOX_LENGTH / 2 - BED_WALL_THICKNESS / 2),
     );
   }
-  // Yellow rail cap: a perimeter frame on the wall tops (not a slab — the
+  // Orange rail cap: a perimeter frame on the wall tops (not a slab — the
   // bed stays open from above so loaded furniture is visible).
   add(new THREE.BoxGeometry(0.2, 0.14, BOX_LENGTH + 0.08), accentMaterial, -(BOX_WIDTH / 2 - 0.06), wallTop + 0.07, BOX_Z);
   add(new THREE.BoxGeometry(0.2, 0.14, BOX_LENGTH + 0.08), accentMaterial, BOX_WIDTH / 2 - 0.06, wallTop + 0.07, BOX_Z);

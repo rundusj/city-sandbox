@@ -70,6 +70,8 @@ function foldToBlock(v) {
  *   parkingRows: Array<Array<{x:number, z:number, yaw:number}>>,
  *   nightLightPositions: Array<{x:number, y:number, z:number}>,
  *   homes: Array<{x:number, z:number, facingYaw:number}>,
+ *   signWalls: Array<{blockI:number, blockJ:number, x:number, z:number,
+ *     nx:number, nz:number, halfAlong:number, top:number}>,
  *   ashleyStore: {
  *     position: THREE.Vector3,
  *     dockMarker: THREE.Vector3,
@@ -189,6 +191,12 @@ export function createCity(scene) {
    * order — the milestone-3b homes are stride-selected from these. */
   const homeCandidates = [];
 
+  /** Street-facing wall mount candidates for the milestone-W signage: each
+   * regular-block building contributes its two outward faces (doors always
+   * face the block centre, so outward faces are clean wall). Consumed by
+   * src/world/signage.js. */
+  const signWalls = [];
+
   for (let i = 0; i < GRID_BLOCKS; i++) {
     for (let j = 0; j < GRID_BLOCKS; j++) {
       const cx = (i - 2) * BLOCK_PITCH;
@@ -206,11 +214,11 @@ export function createCity(scene) {
       else if (landmark === 'park') buildPark(cx, cz, inner);
       else if (landmark === 'parking') buildParking(cx, cz, inner);
       else if (landmark === 'ashley') ashleyStore = createAshleyStore(scene, { cx, cz, collision });
-      else buildCityBlock(cx, cz, inner);
+      else buildCityBlock(i, j, cx, cz, inner);
     }
   }
 
-  function buildCityBlock(cx, cz, inner) {
+  function buildCityBlock(i, j, cx, cz, inner) {
     // Asphalt yard under the lots so gaps between buildings read as alleys.
     pushBox('road', inner * 2, SIDEWALK_TOP, inner * 2, cx, SIDEWALK_TOP / 2, cz, white);
 
@@ -242,6 +250,22 @@ export function createCity(scene) {
         addWindows(bx, bz, w, d, h);
         const door = addDoor(bx, bz, w, d, cx, cz);
         lots.push({ bx, bz, w, d, door });
+        // Outward wall faces of this building (the lot sits at ±8 from the
+        // block centre, so the sign of the offset is the outward direction).
+        signWalls.push(
+          {
+            blockI: i, blockJ: j,
+            x: bx + Math.sign(lotX) * (w / 2), z: bz,
+            nx: Math.sign(lotX), nz: 0,
+            halfAlong: d / 2, top: h,
+          },
+          {
+            blockI: i, blockJ: j,
+            x: bx, z: bz + Math.sign(lotZ) * (d / 2),
+            nx: 0, nz: Math.sign(lotZ),
+            halfAlong: w / 2, top: h,
+          },
+        );
         collision.addBox(bx - w / 2 - 0.15, bz - d / 2 - 0.15, bx + w / 2 + 0.15, bz + d / 2 + 0.15);
       }
     }
@@ -468,5 +492,5 @@ export function createCity(scene) {
     return onBlock ? SIDEWALK_TOP : ROAD_TOP;
   }
 
-  return { collision, spawnPoint, worldBounds, groundHeightAt, materials, parkingRows, nightLightPositions, homes, ashleyStore };
+  return { collision, spawnPoint, worldBounds, groundHeightAt, materials, parkingRows, nightLightPositions, homes, signWalls, ashleyStore };
 }

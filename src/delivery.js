@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { buildFurniture, FURNITURE_TYPES } from './furniture.js';
 import { TRUCK_BED } from './vehicles/truck.js';
+import { ASHLEY_ORANGE } from './ui/palette.js';
 
 /**
  * The delivery loop (milestone 3b) — an independent system that turns the
@@ -59,7 +60,7 @@ const DOCK_CANCEL_RADIUS = 5.5;
 const HOME_RADIUS = 4;
 /** Drifting past this mid-handoff cancels. */
 const HOME_CANCEL_RADIUS = 5;
-/** Beacon pillar shape: translucent Ashley yellow. Kept slender because
+/** Beacon pillar shape: translucent Ashley orange. Kept slender because
  * doorstep alleys leave only ~0.9 of clearance (a fat pillar clips into the
  * flanking walls) and tall enough to top the city's 42-unit towers. */
 const BEACON_RADIUS = 0.75;
@@ -156,7 +157,7 @@ export function createDelivery(scene, options) {
   const beacon = new THREE.Mesh(
     new THREE.CylinderGeometry(BEACON_RADIUS, BEACON_RADIUS, BEACON_HEIGHT, 14, 1, true),
     new THREE.MeshBasicMaterial({
-      color: 0xf6be00,
+      color: ASHLEY_ORANGE,
       transparent: true,
       opacity: 0.35,
       depthWrite: false,

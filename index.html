@@ -3,11 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Grand Delivery Ashley</title>
+  <title>ASHLEYCRAFT — The World of Ashley</title>
   <!-- Explicit empty favicon so the browser's automatic /favicon.ico request
        does not 404 into the console on every load. -->
   <link rel="icon" href="data:,">
   <style>
+    /* Brand palette — mirrors src/ui/palette.js, the JS single source of
+       truth for these hexes (a static page can't share one file between CSS
+       and JS; the two spots must be kept in step). */
+    :root {
+      --ashley-orange: #f68c2c;
+      --ashley-orange-soft: #f8a75e;
+      --ashley-charcoal: #363534;
+    }
     html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0e14; }
     body { font-family: system-ui, "Segoe UI", sans-serif; }
     #app, #app canvas { display: block; width: 100%; height: 100%; }
@@ -18,8 +26,8 @@
     }
     .spinner {
       width: 44px; height: 44px; border-radius: 50%;
-      border: 4px solid rgba(246, 190, 0, 0.25);
-      border-top-color: #f6be00; animation: spin 0.9s linear infinite;
+      border: 4px solid rgba(246, 140, 44, 0.25);
+      border-top-color: var(--ashley-orange); animation: spin 0.9s linear infinite;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
     .hint {
@@ -30,26 +38,29 @@
     }
     .fatal-card {
       max-width: 430px; padding: 28px 32px; border-radius: 12px;
-      background: #151b26; text-align: center;
+      background: var(--ashley-charcoal); text-align: center;
     }
     .fatal-card h1 { font-size: 20px; margin: 0 0 10px; }
     .fatal-card p { font-size: 15px; line-height: 1.5; margin: 0 0 18px; color: #b8c4d6; }
     .fatal-card button {
       font: inherit; font-size: 15px; padding: 9px 22px; border: 0;
-      border-radius: 8px; background: #f6be00; color: #17181a; cursor: pointer;
+      border-radius: 8px; background: var(--ashley-orange); color: #17181a; cursor: pointer;
       font-weight: 700;
     }
     .hidden { display: none; }
 
-    /* Title screen — giant stacked type on near-black. */
-    #title { background: #0e0f12; gap: 10px; z-index: 20; }
+    /* Title screen — stacked type on brand charcoal. */
+    #title { background: var(--ashley-charcoal); gap: 10px; z-index: 20; }
     .title-stack {
-      text-align: center; color: #f6be00; font-weight: 900;
-      line-height: 0.86; letter-spacing: 0.02em;
+      text-align: center; color: var(--ashley-orange); font-weight: 900;
+      line-height: 0.95; letter-spacing: 0.02em;
       text-transform: uppercase;
     }
-    .title-stack .small { font-size: clamp(40px, 9vw, 92px); color: #e6c75a; }
-    .title-stack .big { font-size: clamp(72px, 17vw, 190px); letter-spacing: 0.01em; }
+    .title-stack .eyebrow {
+      font-size: clamp(15px, 2.8vw, 28px); color: var(--ashley-orange-soft);
+      letter-spacing: 0.45em; margin-bottom: 10px; font-weight: 800;
+    }
+    .title-stack .big { font-size: clamp(52px, 12vw, 158px); letter-spacing: 0.01em; }
     .title-sub {
       margin: 6px 0 0; color: #b8bfc9; font-size: clamp(14px, 2.2vw, 19px);
       letter-spacing: 0.06em;
@@ -59,7 +70,7 @@
       position: relative; padding-bottom: 10px;
     }
     .title-glyph .box {
-      width: 96px; height: 52px; background: #f6be00; border-radius: 4px 4px 0 4px;
+      width: 96px; height: 52px; background: var(--ashley-orange); border-radius: 4px 4px 0 4px;
       position: relative;
     }
     .title-glyph .box::before {
@@ -84,7 +95,7 @@
     .start-btn {
       font: inherit; font-size: 20px; font-weight: 800; letter-spacing: 0.08em;
       padding: 15px 52px; border: 0; border-radius: 10px;
-      background: #f6be00; color: #17181a; cursor: pointer;
+      background: var(--ashley-orange); color: #17181a; cursor: pointer;
     }
     .start-btn:hover { filter: brightness(1.08); }
     .start-btn:active { transform: translateY(1px); }
@@ -95,13 +106,13 @@
     .gate-card {
       display: flex; flex-direction: column; align-items: center; gap: 14px;
       max-width: 430px; padding: 34px 40px 26px; border-radius: 12px;
-      background: #151b26; text-align: center;
+      background: var(--ashley-charcoal); text-align: center;
     }
     #gate .title-glyph {
       transform: scale(0.75); transform-origin: center bottom; margin: 0 0 -8px;
     }
     .gate-card h1 {
-      margin: 0; color: #f6be00; font-size: 22px; font-weight: 900;
+      margin: 0; color: var(--ashley-orange); font-size: 22px; font-weight: 900;
       letter-spacing: 0.08em;
     }
     .gate-sub { margin: 0; color: #b8c4d6; font-size: 15px; }
@@ -111,11 +122,11 @@
       border: 1px solid #3a4149; border-radius: 8px;
       background: #0e1116; color: #eef4fb; outline: none;
     }
-    .gate-input:focus { border-color: #f6be00; }
+    .gate-input:focus { border-color: var(--ashley-orange); }
     .gate-btn {
       font: inherit; font-size: 15px; font-weight: 800; letter-spacing: 0.06em;
       padding: 10px 22px; border: 0; border-radius: 8px;
-      background: #f6be00; color: #17181a; cursor: pointer;
+      background: var(--ashley-orange); color: #17181a; cursor: pointer;
     }
     .gate-btn:hover { filter: brightness(1.08); }
     .gate-btn:active { transform: translateY(1px); }
@@ -136,13 +147,13 @@
     .hud { position: fixed; inset: 0; pointer-events: none; z-index: 4; }
     .objective {
       position: absolute; top: 18px; left: 50%; transform: translateX(-50%);
-      background: rgba(12, 13, 16, 0.78); border-left: 4px solid #f6be00;
+      background: rgba(12, 13, 16, 0.78); border-left: 4px solid var(--ashley-orange);
       color: #f4f6f8; padding: 10px 20px; border-radius: 8px;
       font-size: 15px; font-weight: 600; letter-spacing: 0.02em; white-space: nowrap;
     }
     .counter {
       position: absolute; top: 18px; right: 18px;
-      background: rgba(12, 13, 16, 0.78); color: #f6be00;
+      background: rgba(12, 13, 16, 0.78); color: var(--ashley-orange);
       padding: 10px 16px; border-radius: 999px;
       font-size: 13px; font-weight: 700; letter-spacing: 0.1em;
     }
@@ -181,11 +192,10 @@
       <div class="cab"><div class="wheel w3"></div></div>
     </div>
     <div class="title-stack">
-      <div class="small">Grand</div>
-      <div class="small">Delivery</div>
-      <div class="big">Ashley</div>
+      <div class="eyebrow">Welcome to</div>
+      <div class="big">Ashleycraft</div>
     </div>
-    <p class="title-sub">Furniture. Homes. One truck at a time.</p>
+    <p class="title-sub">The World of Ashley</p>
     <button id="start-shift" class="start-btn" type="button">START SHIFT</button>
     <div class="title-controls">
       WASD walk &middot; Shift sprint &middot; Mouse look &middot; E enter/exit vehicle &middot; Space handbrake &middot; Esc release mouse

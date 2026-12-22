@@ -1,8 +1,8 @@
-# Grand Delivery Ashley
+# ASHLEYCRAFT: The World of Ashley
 
-An Ashley-branded furniture-delivery game in the browser — walk a low-poly
-city, get in your Ashley delivery truck at the HomeStore loading dock, and
-drive. No install, no login: open the link and you're playing.
+An Ashley-branded open-world game in the browser — walk a low-poly city,
+get in your Ashley delivery truck at the HomeStore loading dock, and drive.
+No install, no login: open the link and you're playing.
 
 > Unofficial fan project — not affiliated with Ashley Furniture Industries.
 
@@ -38,6 +38,25 @@ is reachable.)
 | `Space` (driving) | Handbrake |
 | `Esc` | Release the mouse |
 
+## What's new in the World of Ashley (W1)
+
+- **The ASHLEYCRAFT rebrand**: the game's identity is now orange (#F68C2C)
+  on charcoal — title screen, gate, HUD, store signage, truck livery,
+  delivery beacons and the driver's cap.
+- **The highway billboard campaign**: eight slogans on big two-sided pylons
+  around the perimeter ring — WELCOME TO ASHLEY WORLD, THIS IS HOME., GOOD
+  IS NEVER GOOD ENOUGH., ONE ASHLEY. ONE WORLD., BUILD BIG. DREAM BIGGER.,
+  YOUR NEXT ADVENTURE IS FURNISHED., CAUTION: FURNITURE EMPIRE AHEAD, and
+  YOU CAN'T SPELL FURNITURE WITHOUT FUN. Each lights up at dusk.
+- **Workplace humour**: ten joke signs mounted around town — from
+  ANOTHER MEETING COULD HAVE BEEN AN EMAIL by the plaza to NO PARKING.
+  TODD'S SPOT. (painted reserved bay included) at the parking lot.
+- **Six department plaques** foreshadowing the districts to come: Product
+  Kingdom, Finance Fortress, HR Village, The IT Dungeon, The Data Mine and
+  Operations Central.
+- **One Ashley Way**: a proper street signpost beside spawn and the
+  WELCOME TO ASHLEY WORLD gateway arch over the main road north of spawn.
+
 ## What's in Milestone 3a (current)
 
 - The Ashley HomeStore: a big-box furniture store on the city's east side
@@ -48,11 +67,11 @@ is reachable.)
   livery on both sides and six wheels. It drives like a truck — sluggish
   off the line, ~11.5 top speed, a wide turning circle and planted grip —
   while every parked car keeps its original quick, slidey feel.
-- Title screen rebrand: **GRAND DELIVERY ASHLEY** on near-black with a big
-  yellow START SHIFT button.
+- Title screen rebrand: **ASHLEYCRAFT — The World of Ashley** on charcoal
+  with a big orange START SHIFT button.
 - HUD shell: an objective banner up top and a DELIVERIES counter — the
   stage for the delivery loop arriving in the next update.
-- Driver uniform: dark navy jacket and a yellow company cap.
+- Driver uniform: dark navy jacket and an orange company cap.
 - You might spot the wandering executive performing around the city — dancing,
   breathing fire, and other acts — turning up in new places as you deliver.
 
