@@ -14,10 +14,11 @@ const STORE_HALF_WIDTH = 11;
 const STORE_HALF_DEPTH = 7;
 
 /**
- * How the four visiting caricatures are dressed. Purely visual factory
+ * How the five visiting caricatures are dressed. Purely visual factory
  * options — no names, just the look: two dark suits with the orange lapel
- * pin, a bald chairman in blue, a receding director in charcoal, and a
- * silver-haired founder in a blazer with an open collar.
+ * pin, a bald chairman in blue, a receding director in charcoal, a
+ * silver-haired founder in a blazer with an open collar, and a sandy-haired
+ * operator in a near-black blazer over a plain black shirt.
  */
 const CLOSER = {
   hairColor: 0x3a2b22,
@@ -53,6 +54,15 @@ const FOUNDER = {
   shirtColor: 0x9fc4e8, // open-collar light-blue shirt — deliberately no tie
   shoeColor: 0x4a3324,
 };
+const OPERATOR = {
+  hairColor: 0xbfae90, // sandy, going grey-blond, and thinning at the temples
+  recedingHairline: true,
+  goateeColor: 0x96826d, // trimmed light-brown-and-grey beard, goatee included
+  beardColor: 0x96826d,
+  jacketColor: 0x2e3036, // near-black charcoal, darker than the founder's blue
+  pantsColor: 0x2e3036,
+  shirtColor: 0x141414, // plain black open-collar shirt — no tie, no pin
+};
 
 /**
  * Damp a yaw angle toward a target along the shortest arc.
@@ -68,10 +78,11 @@ function dampAngle(current, target, lambda, dt) {
 }
 
 /**
- * The Ashley leadership's surprise store visit: four blocky caricatures of
+ * The Ashley leadership's surprise store visit: five blocky caricatures of
  * company executives posted around the HomeStore — two conferring beside
- * the main entrance, one watching the loading dock from beside the pad,
- * one pacing the front sidewalk. Purely decorative: no collision boxes,
+ * the main entrance, one watching the parking apron from its west side,
+ * one watching the loading dock from beside the pad, one pacing the front
+ * sidewalk. Purely decorative: no collision boxes,
  * no names, no interaction, and nobody standing where the truck drives.
  * @param {Object} scene three.js scene to add the executives to.
  * @param {{store: {position: {x: number, z: number}}, groundHeightAt: (x:number, z:number) => number}} storeInfo
@@ -126,6 +137,11 @@ export function createExecutives(scene, storeInfo) {
   closer.group.rotation.y = closer.yaw;
   chairman.yaw = faceYaw(cx + 2.6, frontZ + 1.9, cx - 2.1, frontZ + 2.1);
   chairman.group.rotation.y = chairman.yaw;
+
+  // The Operator on the parking side of the front apron, a few units west
+  // of the entrance pair: blazer over a plain black shirt, watching the
+  // bays and the lot beyond, angled slightly west toward arriving customers.
+  spawnExecutive(OPERATOR, cx - 7.2, frontZ + 2.8, -0.35);
 
   // The director at the loading dock: on the sidewalk west of the pad
   // (never on it, clear of the parked truck), watching the dock operations.

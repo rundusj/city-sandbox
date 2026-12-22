@@ -4,8 +4,8 @@ import * as THREE from 'three';
 export const STRIDE_RATE = 1.55;
 
 /** One flat Lambert per colour, created on first use and reused by every
- * character built from this factory — four executives cost a handful of
- * materials, not four full sets. */
+ * character built from this factory — five executives cost a handful of
+ * materials, not five full sets. */
 const sharedMaterials = new Map();
 
 /**
@@ -36,6 +36,10 @@ function sharedMaterial(hex) {
  *   and up for a receding hairline.
  * @param {number|null} [options.goateeColor=null] Chin goatee colour, or null
  *   for a clean-shaven chin.
+ * @param {number|null} [options.beardColor=null] Optional jaw-line beard — a
+ *   wider block along the chin just below the goatee strip, for a fuller
+ *   trimmed beard. Pair it with the same colour as goateeColor; null leaves
+ *   the goatee (or bare chin) alone.
  * @param {number|null} [options.capColor=null] Flat company-cap colour, or
  *   null for bare hair.
  * @param {number} [options.jacketColor=0x1f2733] Jacket/suit colour (torso and arms).
@@ -89,6 +93,12 @@ export function createCharacter(options = {}) {
   if (options.goateeColor != null) {
     const goatee = sharedMaterial(options.goateeColor);
     addPart(body, new THREE.BoxGeometry(0.18, 0.11, 0.05), goatee, 0, 1.92, 0.255);
+  }
+  if (options.beardColor != null) {
+    const beard = sharedMaterial(options.beardColor);
+    // Jaw-line beard: a wider block along the chin just below the goatee
+    // strip, hanging a touch under the jaw — subtle and blocky.
+    addPart(body, new THREE.BoxGeometry(0.42, 0.1, 0.055), beard, 0, 1.855, 0.255);
   }
   if (options.capColor != null) {
     const cap = sharedMaterial(options.capColor);
