@@ -127,6 +127,10 @@
       40%, 60% { transform: translateX(4px); }
     }
     .gate-card.shake { animation: gate-shake 0.45s ease; }
+    /* Lockout state: the subtle attempts/lockdown line, dimmed controls. */
+    .gate-note { margin: 0; min-height: 18px; font-size: 13px; color: #7f8896; }
+    .gate-input:disabled, .gate-btn:disabled { opacity: 0.5; }
+    .gate-btn:disabled { cursor: default; }
 
     /* HUD shell — objective banner (top centre) and delivery counter (top right). */
     .hud { position: fixed; inset: 0; pointer-events: none; z-index: 4; }
@@ -163,10 +167,11 @@
       <form id="gate-form" class="gate-form" autocomplete="off">
         <input id="gate-code" class="gate-input" type="password"
                autocomplete="off" autocapitalize="off" autocorrect="off"
-               spellcheck="false" aria-label="Shift code" autofocus>
+               spellcheck="false" aria-label="Shift code">
         <button class="gate-btn" type="submit">UNLOCK</button>
       </form>
       <p id="gate-msg" class="gate-msg" role="alert" hidden></p>
+      <p id="gate-note" class="gate-note" hidden></p>
     </div>
   </div>
 
@@ -231,13 +236,26 @@
       'use strict';
       var GATE_HASH = 'ede7faab6d1c9583ead22fc563a0891c68c30368c2dd09f565361278c03c5f8f';
       var STORE_KEY = 'gda-unlocked';
+      var RATE_KEY = 'gda-gate';
+      var RATE_WINDOW_MS = 300000; // rolling window that counts wrong entries
+      var RATE_LIMIT = 3;          // wrong entries within the window that lock
+      var LOCK_MS = 900000;        // how long the lockout lasts
       var WRONG_MESSAGE = 'Wrong code \u2014 check with your supervisor';
       var BLOCKED_MESSAGE = 'This browser can\u2019t verify shift codes \u2014 try Chrome or Edge.';
+      var EMPTY_MESSAGE = 'Enter your shift code';
+      var LOCKED_PREFIX = 'Too many wrong attempts \u2014 locked for ';
+      var ONE_ATTEMPT = ' attempt left';
+      var MANY_ATTEMPTS = ' attempts left';
 
       function gateEl() { return document.getElementById('gate'); }
       function cardEl() { return document.querySelector('#gate .gate-card'); }
       function msgEl() { return document.getElementById('gate-msg'); }
+      function noteEl() { return document.getElementById('gate-note'); }
       function inputEl() { return document.getElementById('gate-code'); }
+      function buttonEl() {
+        var form = document.getElementById('gate-form');
+        return form ? form.querySelector('.gate-btn') : null;
+      }
 
       function sessionUnlocked() {
         try { return sessionStorage.getItem(STORE_KEY) === '1'; } catch (err) { return false; }
@@ -245,6 +263,8 @@
 
       function markUnlocked() {
         try { sessionStorage.setItem(STORE_KEY, '1'); } catch (err) { /* private mode */ }
+        stopLockCountdown();
+        clearRateState(); // a successful unlock wipes the failure list and any lock
         var gate = gateEl();
         if (gate) gate.classList.add('hidden');
       }
@@ -275,9 +295,138 @@
         if (input) { input.focus(); input.select(); }
       }
 
+      // ---- Failed-attempt lockout ------------------------------------------
+      // A rolling 5-minute window counts non-empty wrong entries; three of
+      // them lock the gate for 15 minutes. The count lives in localStorage so
+      // it holds across tabs and restarts. Only epoch timestamps are stored —
+      // never the typed text, never a hash — and nothing is logged.
+
+      function readRateState() {
+        try {
+          var raw = localStorage.getItem(RATE_KEY);
+          if (!raw) return { failures: [], lockUntil: null };
+          var parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            return { failures: [], lockUntil: null };
+          }
+          var failures = Array.isArray(parsed.failures) ? parsed.failures.filter(function (t) {
+            return typeof t === 'number' && isFinite(t);
+          }) : [];
+          var lockUntil = typeof parsed.lockUntil === 'number' && isFinite(parsed.lockUntil)
+            ? parsed.lockUntil : null;
+          return { failures: failures, lockUntil: lockUntil };
+        } catch (err) {
+          return { failures: [], lockUntil: null }; // corrupt or blocked storage
+        }
+      }
+
+      function writeRateState(state) {
+        try { localStorage.setItem(RATE_KEY, JSON.stringify(state)); } catch (err) { /* blocked */ }
+      }
+
+      function clearRateState() {
+        try { localStorage.removeItem(RATE_KEY); } catch (err) { /* blocked */ }
+      }
+
+      /** Fresh state as of `now`: window pruned, an expired lock wiped. */
+      function pruneState(now) {
+        var state = readRateState();
+        if (state.lockUntil !== null && state.lockUntil <= now) {
+          return { failures: [], lockUntil: null }; // lock ran out: window cleared
+        }
+        return {
+          failures: state.failures.filter(function (t) { return t > now - RATE_WINDOW_MS; }),
+          lockUntil: state.lockUntil,
+        };
+      }
+
+      function isLocked(state, now) {
+        return state.lockUntil !== null && state.lockUntil > now;
+      }
+
+      function formatClock(msLeft) {
+        var total = Math.max(0, Math.ceil(msLeft / 1000));
+        var minutes = Math.floor(total / 60);
+        var seconds = total % 60;
+        return minutes + ':' + (seconds < 10 ? '0' : '') + seconds;
+      }
+
+      function setControlsDisabled(disabled) {
+        var input = inputEl();
+        var button = buttonEl();
+        if (input) input.disabled = disabled;
+        if (button) button.disabled = disabled;
+      }
+
+      /** Subtle hint after a wrong entry: how many tries are left. */
+      function showAttemptsLeft(failures) {
+        var note = noteEl();
+        if (!note) return;
+        var left = RATE_LIMIT - failures.length;
+        if (left > 0 && left < RATE_LIMIT) {
+          note.textContent = left + (left === 1 ? ONE_ATTEMPT : MANY_ATTEMPTS);
+          note.hidden = false;
+        } else {
+          note.hidden = true;
+          note.textContent = '';
+        }
+      }
+
+      var lockTimer = null;
+
+      function stopLockCountdown() {
+        if (lockTimer !== null) { clearInterval(lockTimer); lockTimer = null; }
+      }
+
+      /** Disable the form and run the locked card with a live countdown. */
+      function enterLockedMode(state, now) {
+        stopLockCountdown();
+        setControlsDisabled(true);
+        var msg = msgEl();
+        if (msg) { msg.hidden = true; msg.textContent = ''; }
+        var note = noteEl();
+        if (note) {
+          note.textContent = LOCKED_PREFIX + formatClock(state.lockUntil - now);
+          note.hidden = false;
+        }
+        lockTimer = setInterval(function () {
+          var tick = Date.now();
+          var fresh = pruneState(tick);
+          if (!isLocked(fresh, tick)) { endLockedMode(); return; }
+          var note = noteEl();
+          if (note) note.textContent = LOCKED_PREFIX + formatClock(fresh.lockUntil - tick);
+        }, 1000);
+      }
+
+      /** The lock ran out (or was cleared): back to the normal gate. */
+      function endLockedMode() {
+        stopLockCountdown();
+        clearRateState();
+        setControlsDisabled(false);
+        var note = noteEl();
+        if (note) { note.hidden = true; note.textContent = ''; }
+        var gate = gateEl();
+        var input = inputEl();
+        if (input && gate && !gate.classList.contains('hidden')) {
+          input.focus();
+          input.select();
+        }
+      }
+
+      /** Add one non-empty wrong entry; returns the pruned failure list. */
+      function recordFailure(now) {
+        var failures = pruneState(now).failures;
+        failures.push(now);
+        writeRateState({ failures: failures, lockUntil: null });
+        return failures;
+      }
+
       // A keyed URL unlocks exactly like a typed code: the value is hashed
       // and matched. Anything else is treated as no key at all — the gate
-      // simply stays up, with no message and nothing logged.
+      // simply stays up, with no message and nothing logged. The keyed path
+      // deliberately ignores the lockout: a ?key= link proves possession of
+      // the secret itself, which is the actual credential — the lockout only
+      // slows guessing through the typing UI.
       function handleKeyedEntry() {
         var params = new URLSearchParams(location.search);
         var keyed = params.get('key');
@@ -300,15 +449,45 @@
             event.preventDefault();
             var input = inputEl();
             var code = input ? input.value : '';
+            var now = Date.now();
+            var state = pruneState(now);
+            if (isLocked(state, now)) {
+              // Locked: even a correct code is rejected (it must not spring
+              // the lock), and it is not counted as a new failure either —
+              // that would stretch the lock forever.
+              enterLockedMode(state, now);
+              return;
+            }
             if (!window.crypto || !crypto.subtle) { showMessage(BLOCKED_MESSAGE, false); return; }
+            if (!code) { showMessage(EMPTY_MESSAGE, true); return; } // shake, no failure
             sha256Hex(code).then(function (hex) {
-              if (hex === GATE_HASH) markUnlocked();
-              else showMessage(WRONG_MESSAGE, true);
-            }, function () { showMessage(WRONG_MESSAGE, true); });
+              if (hex === GATE_HASH) { markUnlocked(); return; }
+              var failures = recordFailure(Date.now());
+              if (failures.length >= RATE_LIMIT) {
+                var locked = { failures: failures, lockUntil: Date.now() + LOCK_MS };
+                writeRateState(locked);
+                enterLockedMode(locked, Date.now());
+              } else {
+                showMessage(WRONG_MESSAGE, true);
+                showAttemptsLeft(failures);
+              }
+            }, function () {
+              showMessage(WRONG_MESSAGE, true); // hashing failed: no entry counted
+            });
           });
         }
+        // Restore a lock (or a partial failure window) from a previous visit.
+        var bootNow = Date.now();
+        var boot = pruneState(bootNow);
+        if (isLocked(boot, bootNow)) {
+          enterLockedMode(boot, bootNow);
+        } else {
+          if (readRateState().lockUntil !== null) clearRateState(); // wipe a stale expired lock
+          if (boot.failures.length > 0) showAttemptsLeft(boot.failures);
+        }
         handleKeyedEntry().then(function (unlocked) {
-          if (!unlocked && inputEl()) inputEl().focus();
+          var now = Date.now();
+          if (!unlocked && !isLocked(pruneState(now), now) && inputEl()) inputEl().focus();
         });
       } else {
         var gate = gateEl();

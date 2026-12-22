@@ -7,6 +7,8 @@ drive. No install, no login: open the link and you're playing.
 > Unofficial fan project — not affiliated with Ashley Furniture Industries.
 
 Access is by shift code — share the code itself, or a `?key=<shift code>` link.
+Wrong codes are rate-limited: 3 tries within 5 minutes locks the gate for
+15 minutes.
 
 ## Run it locally
 
