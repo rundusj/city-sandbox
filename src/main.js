@@ -141,6 +141,13 @@ function init() {
       cameraDistance: car.state.profile.cameraDistance,
       followYaw: car.state.yaw + Math.PI,
     };
+    // A profile may suggest a resting pitch — the truck wants the idle
+    // chase camera looking down into its open stake bed; the camera eases
+    // toward it while the mouse is idle. Cars have no such pitch and skip
+    // this, leaving the on-foot pitch behaviour untouched.
+    if (car.state.profile.pitchDefault !== undefined) {
+      mode.focus.pitchDefault = car.state.profile.pitchDefault;
+    }
   }
 
   /**
@@ -216,7 +223,6 @@ function init() {
       dt,
       mode: mode.current,
       vehicle: mode.car,
-      truck: vehicles.truck,
       ePressed,
     });
     handleInteract(nearCar, ePressed, deliveryFrame);

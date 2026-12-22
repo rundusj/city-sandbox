@@ -17,8 +17,9 @@ import { TRUCK_BED } from './vehicles/truck.js';
  * delivery counter go out through the HUD handle it was given.
  */
 
-/** Seed base for the per-load home-selection RNG (mulberry32). A reload
- * replays the same route because every load's seed is fixed. */
+/** Seed base for the per-load home-selection RNG (mulberry32): completed
+ * load N draws its homes from seed DELIVERY_SEED + N, so a reload replays
+ * the same route. */
 export const DELIVERY_SEED = 20261222;
 
 /** Machine phases — these double as keys into the HUD's OBJECTIVES map. */
@@ -58,9 +59,11 @@ const DOCK_CANCEL_RADIUS = 5.5;
 const HOME_RADIUS = 4;
 /** Drifting past this mid-handoff cancels. */
 const HOME_CANCEL_RADIUS = 5;
-/** Beacon pillar shape: translucent Ashley yellow, visible over rooftops. */
-const BEACON_RADIUS = 1.2;
-const BEACON_HEIGHT = 26;
+/** Beacon pillar shape: translucent Ashley yellow. Kept slender because
+ * doorstep alleys leave only ~0.9 of clearance (a fat pillar clips into the
+ * flanking walls) and tall enough to top the city's 42-unit towers. */
+const BEACON_RADIUS = 0.75;
+const BEACON_HEIGHT = 46;
 const BEACON_BASE_Y = 0;
 /** Seconds for one full beacon pulse (opacity + scale sine). */
 const BEACON_PULSE_PERIOD = 2.4;
@@ -71,6 +74,10 @@ const PIECE_POP_STAGGER = 0.25;
 const DOORSTEP_GROUND_Y = 0.12;
 /** How far a delivered piece sits out from the wall, along the door's facing. */
 const DOORSTEP_SETBACK = 0.35;
+/** Doorstep keepsake cap: beyond the newest 24 delivered pieces the oldest
+ * groups are removed from the scene and disposed, so an endless shift cannot
+ * accumulate shadow-casting meshes without bound. */
+const DOORSTEP_KEEP = 24;
 
 /**
  * Deterministic pseudo-random number generator (mulberry32) — the same
@@ -106,7 +113,6 @@ function createRng(seed) {
  *     dt: number,
  *     mode: 'walk' | 'drive',
  *     vehicle: Object | null,
- *     truck: Object,
  *     ePressed: boolean,
  *   }) => {phase: string, prompt: string | null, actionTaken: string | null,
  *          target: number},
@@ -130,14 +136,18 @@ export function createDelivery(scene, options) {
     lastTarget: -1,
     /** Pieces delivered this session (the HUD counter). */
     deliveries: 0,
-    /** Completed loads; each one re-seeds the home-selection RNG. */
+    /** Completed loads; load N's home picks draw from seed
+     * DELIVERY_SEED + N, re-seeded in completeLoad before its first pick. */
     loadsDone: 0,
-    rng: createRng(DELIVERY_SEED),
+    /** Per-load home-selection RNG. Seeded only when a load completes —
+     * nothing draws from it before that, so there is no initial instance. */
+    rng: null,
   };
 
   /** Furniture currently in the bed: {type, group, popT}. */
   const bed = [];
-  /** Furniture left at doorsteps, kept for the whole session. */
+  /** Furniture left at doorsteps — the newest DOORSTEP_KEEP groups; older
+   * ones are removed and disposed as new deliveries land. */
   const doorstepPieces = [];
 
   // One beacon mesh serves both jobs — over the truck while the player is
@@ -158,10 +168,20 @@ export function createDelivery(scene, options) {
   beacon.visible = false;
   scene.add(beacon);
   let beaconTime = 0;
+  /** Whether the previous frame ran with the player in the Ashley truck —
+   * the not-in-truck → in-truck edge re-asserts the banner (see update). */
+  let wasInTruck = false;
 
   /** Flat XZ distance between the truck and a world point, in metres. */
   function truckDistanceTo(x, z) {
     return Math.hypot(truck.state.position.x - x, truck.state.position.z - z);
+  }
+
+  /** Total horizontal speed. The stopped/cancel gates read this rather than
+   * forward speed so a handbrake slide (lateral motion, ~zero forward speed)
+   * never counts as stopped — matching main.js's exit gate. */
+  function truckGroundSpeed() {
+    return Math.hypot(truck.state.velocity.x, truck.state.velocity.z);
   }
 
   /**
@@ -169,6 +189,15 @@ export function createDelivery(scene, options) {
    * home twice in a row.
    */
   function pickNextTarget() {
+    // Starvation guard: an empty homes list cannot be indexed — the modulo
+    // below would be 0 % 0 = NaN and poison every distance from there. Fall
+    // back to the previous valid target index, or −1 ("no target") when
+    // there has never been one; the DELIVER branch parks the loop at the
+    // dock rather than chase an undefined home.
+    if (homes.length === 0) {
+      s.target = s.lastTarget >= 0 ? s.lastTarget : -1;
+      return;
+    }
     let index = Math.floor(s.rng() * homes.length) % homes.length;
     let guard = 0;
     while (index === s.lastTarget && guard++ < homes.length) {
@@ -206,9 +235,22 @@ export function createDelivery(scene, options) {
     truck.state.bedLoad = bed.length;
   }
 
-  /** Remove every bed piece (load cancelled or fully delivered). */
+  /** Free a furniture group's geometries. The materials are shared across
+   * every piece (furniture.js caches them by colour), so only geometries
+   * may go — disposing a material would kill every other piece's look. */
+  function disposePiece(group) {
+    group.traverse((child) => {
+      if (child.geometry) child.geometry.dispose();
+    });
+  }
+
+  /** Remove every bed piece (load cancelled or fully delivered), freeing
+   * their geometries; the shared materials stay alive. */
   function clearBed() {
-    for (const piece of bed) truck.group.remove(piece.group);
+    for (const piece of bed) {
+      truck.group.remove(piece.group);
+      disposePiece(piece.group);
+    }
     bed.length = 0;
     truck.state.bedLoad = 0;
   }
@@ -264,6 +306,14 @@ export function createDelivery(scene, options) {
     piece.popT = PIECE_POP_SECONDS;
     scene.add(piece.group);
     doorstepPieces.push(piece);
+    // Keep only the newest DOORSTEP_KEEP keepsakes: drop the oldest group(s)
+    // from the scene and free their geometries so an endless shift cannot
+    // accumulate shadow-casting meshes without bound.
+    while (doorstepPieces.length > DOORSTEP_KEEP) {
+      const oldest = doorstepPieces.shift();
+      scene.remove(oldest.group);
+      disposePiece(oldest.group);
+    }
 
     s.deliveries += 1;
     hud.setDeliveries(s.deliveries);
@@ -283,7 +333,6 @@ export function createDelivery(scene, options) {
    * @param {number} input.dt Frame time in seconds.
    * @param {'walk'|'drive'} input.mode Current control mode.
    * @param {Object | null} input.vehicle The vehicle being driven, if any.
-   * @param {Object} input.truck The truck entry (same object every frame).
    * @param {boolean} input.ePressed True on the frame the E key goes down.
    * @returns {{phase: string, prompt: string | null, actionTaken: string | null,
    *     target: number}} Outputs: the contextual E prompt for the hint pill
@@ -294,6 +343,16 @@ export function createDelivery(scene, options) {
   function update(input) {
     const { dt, mode, vehicle, ePressed } = input;
     const inTruck = mode === 'drive' && vehicle === truck;
+
+    // A suspended period (on foot, or in a borrowed car) rewrites the banner
+    // every frame with its walk-back text, while the in-truck path below only
+    // banners on phase transitions — so without this edge, re-entering the
+    // truck mid-shift would leave the stale "get back in your truck" text up
+    // while driving. LOADING/HANDOFF cannot be the phase here: they cancel
+    // the moment control leaves the truck, so s.phase is always a bannerable
+    // driving phase.
+    if (inTruck && !wasInTruck) banner(s.phase);
+    wasInTruck = inTruck;
 
     beaconTime += dt;
     const pulse = Math.sin((beaconTime / BEACON_PULSE_PERIOD) * Math.PI * 2);
@@ -332,7 +391,7 @@ export function createDelivery(scene, options) {
 
     if (s.phase === DELIVERY_PHASE.GO_LOAD || s.phase === DELIVERY_PHASE.RETURN) {
       if (truckDistanceTo(dockMarker.x, dockMarker.z) <= DOCK_RADIUS
-        && Math.abs(truck.state.speed) < STOP_SPEED) {
+        && truckGroundSpeed() < STOP_SPEED) {
         prompt = 'Press E to load furniture';
         if (ePressed) {
           s.phase = DELIVERY_PHASE.LOADING;
@@ -356,21 +415,30 @@ export function createDelivery(scene, options) {
       }
     } else if (s.phase === DELIVERY_PHASE.DELIVER) {
       const home = homes[s.target];
-      const distance = truckDistanceTo(home.x, home.z);
-      hud.setObjectiveDistance(distance);
-      if (distance <= HOME_RADIUS && Math.abs(truck.state.speed) < STOP_SPEED) {
-        prompt = 'Press E to deliver';
-        if (ePressed) {
-          s.phase = DELIVERY_PHASE.HANDOFF;
-          s.timer = HANDOFF_SECONDS;
-          actionTaken = 'deliver';
+      if (!home) {
+        // Starvation backstop: with no homes at all there is no target to
+        // chase (pickNextTarget keeps −1). Dump the bed and wait at the dock
+        // rather than measure NaN distances to an undefined home. Unreachable
+        // while the city exports homes (homes.js never returns an empty list
+        // when candidates exist); this is the guard if that ever changes.
+        cancelLoad();
+      } else {
+        const distance = truckDistanceTo(home.x, home.z);
+        hud.setObjectiveDistance(distance);
+        if (distance <= HOME_RADIUS && truckGroundSpeed() < STOP_SPEED) {
+          prompt = 'Press E to deliver';
+          if (ePressed) {
+            s.phase = DELIVERY_PHASE.HANDOFF;
+            s.timer = HANDOFF_SECONDS;
+            actionTaken = 'deliver';
+          }
         }
       }
     } else if (s.phase === DELIVERY_PHASE.HANDOFF) {
       s.timer -= dt;
       const home = homes[s.target];
       const leftTheHome = truckDistanceTo(home.x, home.z) > HOME_CANCEL_RADIUS
-        || Math.abs(truck.state.speed) > CANCEL_SPEED;
+        || truckGroundSpeed() > CANCEL_SPEED;
       if (ePressed || leftTheHome || s.timer <= 0) {
         if (s.timer > 0 && (ePressed || leftTheHome)) {
           cancelHandoff();
@@ -386,7 +454,10 @@ export function createDelivery(scene, options) {
 
     if (s.phase === DELIVERY_PHASE.DELIVER || s.phase === DELIVERY_PHASE.HANDOFF) {
       const home = homes[s.target];
-      showBeaconAt(home.x, home.z);
+      // Starvation guard: a targetless DELIVER (empty homes list) has no
+      // home to mark — hide the beacon rather than read undefined coords.
+      if (home) showBeaconAt(home.x, home.z);
+      else beacon.visible = false;
     } else {
       beacon.visible = false;
     }
