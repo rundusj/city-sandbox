@@ -21,6 +21,11 @@ import {
  *  - the WELCOME TO ASHLEY WORLD gateway arch over the main road north of
  *    spawn.
  *
+ * The three low-level canvas helpers at the top — {@link drawTracked},
+ * {@link fitTrackedSize} and {@link createSignMaterial} — are exported for
+ * the W2 district layer (src/world/districts.js), so every sign in the
+ * world shares one drawing discipline instead of each layer duplicating it.
+ *
  * Every canvas texture here is created exactly once, inside
  * {@link createSignage}, never per frame. Signs mounted on sidewalks and
  * walls register NO collision boxes — nothing in the delivery loop's path
@@ -216,7 +221,7 @@ const PLAQUES = [
  * @param {number} tracking Extra pixels between glyphs.
  * @returns {number} Total drawn width in pixels (for layout callers).
  */
-function drawTracked(ctx, text, font, fill, centerX, baselineY, tracking) {
+export function drawTracked(ctx, text, font, fill, centerX, baselineY, tracking) {
   ctx.font = font;
   ctx.fillStyle = fill;
   // Glyphs and their widths both come from the code-point spread, so the
@@ -242,7 +247,7 @@ function drawTracked(ctx, text, font, fill, centerX, baselineY, tracking) {
  * @param {number} trackingRatio Letter tracking as a ratio of the font size.
  * @returns {number} A font size in pixels that fits.
  */
-function fitTrackedSize(ctx, text, maxWidth, startSize, trackingRatio) {
+export function fitTrackedSize(ctx, text, maxWidth, startSize, trackingRatio) {
   let size = startSize;
   const widthAt = (trySize) => {
     ctx.font = `900 ${trySize}px system-ui, "Segoe UI", sans-serif`;
@@ -532,7 +537,7 @@ function createSignTexture(canvas) {
  * @param {HTMLCanvasElement} canvas The sign artwork.
  * @returns {THREE.MeshLambertMaterial} Material for the sign face.
  */
-function createSignMaterial(canvas) {
+export function createSignMaterial(canvas) {
   const texture = createSignTexture(canvas);
   return new THREE.MeshLambertMaterial({
     map: texture,

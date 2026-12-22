@@ -141,8 +141,10 @@ export function createCity(scene) {
   const jitter = (color) => color.clone().multiplyScalar(0.92 + rng() * 0.16);
   const pick = (list) => list[Math.floor(rng() * list.length) % list.length];
 
-  // Ground plane extends well past the city so fog, not a hard edge, ends it.
-  const groundGeo = new THREE.PlaneGeometry(600, 600);
+  // Ground plane extends well past the city so fog, not a hard edge, ends
+  // it. W2 grew it to 1100×1100 so the districts beyond the ring road (out
+  // to ~±250) stand on ground, not on fog.
+  const groundGeo = new THREE.PlaneGeometry(1100, 1100);
   groundGeo.rotateX(-Math.PI / 2);
   const ground = new THREE.Mesh(groundGeo, materials.ground);
   ground.receiveShadow = true;
@@ -471,7 +473,10 @@ export function createCity(scene) {
     { x: 33, y: 4.5, z: 46 },
   ];
 
-  const worldBounds = { minX: -117, maxX: 117, minZ: -117, maxZ: 117 };
+  // W2: the districts beyond the ring road (out to ~±250) must be walkable
+  // and drivable, so the bounds grew from ±117 to ±272. Both consumers read
+  // this object live (player.js clamps on foot, driving.js while driving).
+  const worldBounds = { minX: -272, maxX: 272, minZ: -272, maxZ: 272 };
   const spawnPoint = new THREE.Vector3(0, SIDEWALK_TOP, 62.5);
 
   // Delivery homes (milestone 3b): stride-selected from every regular

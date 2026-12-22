@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createCity } from './world/city.js';
 import { createSignage } from './world/signage.js';
+import { createDistricts } from './world/districts.js';
 import { createInput } from './player/input.js';
 import { createPlayer } from './player/player.js';
 import { createOrbitCamera } from './player/orbitCamera.js';
@@ -49,7 +50,9 @@ function init() {
   app.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0xcfe6f5, 50, 235);
+  // Fog far grew 235 → 430 with the W2 districts: they sit up to ~250 from
+  // the centre and must read as skyline on the horizon instead of fog wall.
+  scene.fog = new THREE.Fog(0xcfe6f5, 50, 430);
   const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 800);
 
   const city = createCity(scene);
@@ -60,6 +63,14 @@ function init() {
   const signage = createSignage(scene, {
     signWalls: city.signWalls,
     store: city.ashleyStore,
+  });
+  // The W2 district layer: nine landmarks beyond the ring road with their
+  // spur roads and entrance aprons — another independent decorative layer,
+  // registering solid footprints on the city grid like every building, and
+  // returning its own dusk-glow wiring plus the floating-beds animation.
+  const districts = createDistricts(scene, {
+    collision: city.collision,
+    materials: city.materials,
   });
   const input = createInput(renderer.domElement);
   const player = createPlayer(scene, city);
@@ -96,6 +107,7 @@ function init() {
       { material: city.ashleyStore.materials.signBand, intensity: 0.35 },
       { material: city.ashleyStore.materials.wordmark, intensity: 1.5 },
       ...signage.glowMaterials,
+      ...districts.glowMaterials,
     ],
   });
   const hud = createHud();
@@ -265,6 +277,8 @@ function init() {
     executives.update(dt, { x: mode.focus.position.x, z: mode.focus.position.z });
     // Richard watches (and performs for) the same watched character.
     wanderer.update(dt, { x: mode.focus.position.x, z: mode.focus.position.z });
+    // The Dreamland beds bob — the districts' one animated landmark.
+    districts.update(dt);
     dayNight.update(dt, mode.focus.position);
 
     // Contextual hint pill. The delivery loop's action prompt wins whenever

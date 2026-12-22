@@ -80,7 +80,8 @@ export const ACT_NAMES = [ACT_DANCE, ACT_FIRE, ACT_JACKS, ACT_SPIN];
  * clear of every static collision box by more than 1.2 u, off the road
  * surface (roads run along x/z ∈ {-115,-69,-23,23,69,115}, 10 wide), at
  * least 6 u from every delivery doorstep and the dock marker, and inside
- * the world bounds (±117). `yaw` is the facing he holds on arrival.
+ * the world bounds (±272 since W2; every spot is well inside). `yaw` is the
+ * facing he holds on arrival.
  * @type {Array<{x: number, z: number, yaw: number, label: string}>}
  */
 export const PERFORMANCE_SPOTS = [
