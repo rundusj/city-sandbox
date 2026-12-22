@@ -9,9 +9,16 @@ const PATROL_TURN_RATE = 5;
 /** Idle-breathing rate and depth — a tiny torso sine, per standing exec. */
 const BREATH_RATE = 1.7;
 const BREATH_DEPTH = 0.02;
+/** Distance at which an executive notices the player and turns to watch. */
+const WATCH_RADIUS = 14;
+/** How firmly an executive turns to watch the player (and eases back). */
+const WATCH_TURN_RATE = 3.5;
 /** How far the store building reaches from its centre along each axis. */
 const STORE_HALF_WIDTH = 11;
 const STORE_HALF_DEPTH = 7;
+/** City block pitch (36-unit block + 10-unit road): the parking lot sits
+ * exactly one pitch west of the HomeStore block, at the same Z. */
+const LOT_BLOCK_PITCH = 46;
 
 /**
  * How the five visiting caricatures are dressed. Purely visual factory
@@ -80,15 +87,18 @@ function dampAngle(current, target, lambda, dt) {
 /**
  * The Ashley leadership's surprise store visit: five blocky caricatures of
  * company executives posted around the HomeStore — two conferring beside
- * the main entrance, one watching the parking apron from its west side,
- * one watching the loading dock from beside the pad, one pacing the front
- * sidewalk. Purely decorative: no collision boxes,
- * no names, no interaction, and nobody standing where the truck drives.
+ * the main entrance, one inspecting the fleet out on the parking lot's east
+ * edge (directly on the walk route from the spawn), one watching the
+ * loading dock from beside the pad, one pacing the front sidewalk. Purely
+ * decorative: no collision boxes, no names, no interaction, and nobody
+ * standing where the truck drives.
  * @param {Object} scene three.js scene to add the executives to.
  * @param {{store: {position: {x: number, z: number}}, groundHeightAt: (x:number, z:number) => number}} storeInfo
  *   The HomeStore handle (its position at the block centre) and the city's
  *   ground-height helper.
- * @returns {{update: (dt:number) => void}} Per-frame executive update.
+ * @returns {{update: (dt: number, playerPosition?: {x: number, z: number} | null) => void}}
+ *   Per-frame executive update; pass the watched character's position (the
+ *   player on foot, the driven vehicle while driving) or null.
  */
 export function createExecutives(scene, storeInfo) {
   const { store, groundHeightAt } = storeInfo;
@@ -101,20 +111,26 @@ export function createExecutives(scene, storeInfo) {
   let breathClock = 0;
 
   /**
-   * Place one executive on the ground facing a direction.
+   * Place one executive on the ground facing a direction. The spawn facing
+   * is remembered as the exec's default, so he can ease back to it after
+   * watching the player.
    * @param {Object} appearance Character-factory options for this caricature.
    * @param {number} x World X.
    * @param {number} z World Z.
    * @param {number} yaw Facing angle in radians.
    * @returns {{group: Object, parts: Object<string, Object>,
-   *   yaw: number, breathOffset: number, mode: string}} Executive handle.
+   *   yaw: number, defaultYaw: number, breathOffset: number, mode: string}}
+   *   Executive handle.
    */
   const spawnExecutive = (appearance, x, z, yaw) => {
     const { group, parts } = createCharacter(appearance);
     group.position.set(x, groundHeightAt(x, z), z);
     group.rotation.y = yaw;
     scene.add(group);
-    const exec = { group, parts, yaw, breathOffset: execs.length * 1.9, mode: 'idle' };
+    const exec = {
+      group, parts, yaw, defaultYaw: yaw,
+      breathOffset: execs.length * 1.9, mode: 'idle',
+    };
     execs.push(exec);
     return exec;
   };
@@ -131,17 +147,24 @@ export function createExecutives(scene, storeInfo) {
 
   // Two leaders conferring on the front apron beside the entrance doors,
   // slightly angled toward each other. Both wear the orange lapel pin.
-  const closer = spawnExecutive(CLOSER, cx - 2.1, frontZ + 2.1, 0);
-  const chairman = spawnExecutive(CHAIRMAN, cx + 2.6, frontZ + 1.9, 0);
-  closer.yaw = faceYaw(cx - 2.1, frontZ + 2.1, cx + 2.6, frontZ + 1.9);
-  closer.group.rotation.y = closer.yaw;
-  chairman.yaw = faceYaw(cx + 2.6, frontZ + 1.9, cx - 2.1, frontZ + 2.1);
-  chairman.group.rotation.y = chairman.yaw;
+  const closer = spawnExecutive(
+    CLOSER, cx - 2.1, frontZ + 2.1,
+    faceYaw(cx - 2.1, frontZ + 2.1, cx + 2.6, frontZ + 1.9),
+  );
+  const chairman = spawnExecutive(
+    CHAIRMAN, cx + 2.6, frontZ + 1.9,
+    faceYaw(cx + 2.6, frontZ + 1.9, cx - 2.1, frontZ + 2.1),
+  );
 
-  // The Operator on the parking side of the front apron, a few units west
-  // of the entrance pair: blazer over a plain black shirt, watching the
-  // bays and the lot beyond, angled slightly west toward arriving customers.
-  spawnExecutive(OPERATOR, cx - 7.2, frontZ + 2.8, -0.35);
+  // The Operator out on the parking lot's east edge — an executive walking
+  // the lot, inspecting the fleet. The lot block sits one block pitch west
+  // of the store block; its bay markings stop 12.2 units from the lot centre
+  // and the sidewalk kerb starts 15 out, so x = +14 lands him on open apron
+  // just east of the bays, and z = +8 keeps him south of the +Z bay row.
+  // He faces west toward the parked cars, straight onto the walk route
+  // between the spawn sidewalk and the store doors — well south of the
+  // truck's westward path out of the dock.
+  spawnExecutive(OPERATOR, cx - LOT_BLOCK_PITCH + 14, cz + 8, -Math.PI / 2);
 
   // The director at the loading dock: on the sidewalk west of the pad
   // (never on it, clear of the parked truck), watching the dock operations.
@@ -158,12 +181,17 @@ export function createExecutives(scene, storeInfo) {
   /**
    * Advance the patroller one frame: pace along his beat, swing round at
    * the ends, and drive the shared walk-cycle limbs at his stately pace.
+   * While a player is near he keeps walking but glances over — the yaw
+   * blends toward them while the stride continues — and eases back to the
+   * travel facing once they move out of range. Watching never moves his
+   * feet: the beat position advances exactly as before.
    * @param {{group: Object, parts: Object<string, Object>,
    *   x: number, startX: number, direction: number, yaw: number, walkPhase: number}} exec The patroller.
    * @param {number} dt Frame time in seconds.
+   * @param {{x: number, z: number} | null} playerPosition Watched position, or null.
    * @returns {void}
    */
-  function updatePatroller(exec, dt) {
+  function updatePatroller(exec, dt, playerPosition) {
     exec.x += exec.direction * PATROL_SPEED * dt;
     if (exec.direction > 0 && exec.x >= exec.startX + PATROL_HALF_LENGTH) {
       exec.x = exec.startX + PATROL_HALF_LENGTH;
@@ -172,7 +200,16 @@ export function createExecutives(scene, storeInfo) {
       exec.x = exec.startX - PATROL_HALF_LENGTH;
       exec.direction = 1;
     }
-    exec.yaw = dampAngle(exec.yaw, exec.direction > 0 ? Math.PI / 2 : -Math.PI / 2, PATROL_TURN_RATE, dt);
+    let targetYaw = exec.direction > 0 ? Math.PI / 2 : -Math.PI / 2;
+    let turnRate = PATROL_TURN_RATE;
+    if (playerPosition && Math.hypot(
+      playerPosition.x - exec.x,
+      playerPosition.z - exec.group.position.z,
+    ) <= WATCH_RADIUS) {
+      targetYaw = faceYaw(exec.x, exec.group.position.z, playerPosition.x, playerPosition.z);
+      turnRate = WATCH_TURN_RATE;
+    }
+    exec.yaw = dampAngle(exec.yaw, targetYaw, turnRate, dt);
     exec.walkPhase += PATROL_SPEED * STRIDE_RATE * dt;
     animateWalk(exec.parts, exec.walkPhase, PATROL_SPEED, dt, PATROL_SPEED);
     exec.group.position.x = exec.x;
@@ -180,17 +217,45 @@ export function createExecutives(scene, storeInfo) {
   }
 
   /**
+   * Turn one standing executive toward the player when they come close, and
+   * ease back to his spawn facing when they wander off. The dampAngle
+   * shortest-arc keeps this a natural head-and-shoulders turn — never a
+   * full spin — and only the yaw ever changes: the body stays planted.
+   * @param {{group: Object, yaw: number, defaultYaw: number}} exec A standing executive.
+   * @param {number} dt Frame time in seconds.
+   * @param {{x: number, z: number} | null} playerPosition Watched position, or null.
+   * @returns {void}
+   */
+  function updateWatcher(exec, dt, playerPosition) {
+    const watching = playerPosition !== null
+      && Math.hypot(
+        playerPosition.x - exec.group.position.x,
+        playerPosition.z - exec.group.position.z,
+      ) <= WATCH_RADIUS;
+    const targetYaw = watching
+      ? faceYaw(exec.group.position.x, exec.group.position.z, playerPosition.x, playerPosition.z)
+      : exec.defaultYaw;
+    exec.yaw = dampAngle(exec.yaw, targetYaw, WATCH_TURN_RATE, dt);
+    exec.group.rotation.y = exec.yaw;
+  }
+
+  /**
    * Advance every executive one frame: the patroller walks his beat, the
    * standers breathe in place (a tiny torso sine, out of phase with each
-   * other so they never bob in unison).
+   * other so they never bob in unison) and turn to watch the player while
+   * they are near.
    * @param {number} dt Frame time in seconds.
+   * @param {{x: number, z: number} | null} [playerPosition] The watched
+   *   character's world position this frame — the player on foot, or the
+   *   vehicle being driven — as a plain {x, z}, or null for nobody.
    */
-  function update(dt) {
+  function update(dt, playerPosition = null) {
     for (const exec of execs) {
       if (exec.mode === 'patrol') {
-        updatePatroller(exec, dt);
+        updatePatroller(exec, dt, playerPosition);
       } else {
         exec.parts.body.position.y = Math.sin(breathClock * BREATH_RATE + exec.breathOffset) * BREATH_DEPTH;
+        updateWatcher(exec, dt, playerPosition);
       }
     }
     breathClock += dt;

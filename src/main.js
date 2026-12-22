@@ -62,8 +62,9 @@ function init() {
   });
   const driving = createDriving();
   // Ashley leadership's surprise store visit — an independent decorative
-  // system with its own slice of the frame loop, fed only the store handle
-  // and the city's ground helper.
+  // system with its own slice of the frame loop, fed the store handle, the
+  // city's ground helper, and (each frame) a plain {x, z} for whoever the
+  // player currently is, so the execs can turn to watch them.
   const executives = createExecutives(scene, {
     store: city.ashleyStore,
     groundHeightAt: city.groundHeightAt,
@@ -240,7 +241,10 @@ function init() {
       player.update(dt, input, playerWorld, orbit.getYaw());
     }
     vehicles.update(dt);
-    executives.update(dt);
+    // The execs watch whoever the player currently is: the character on
+    // foot, or the vehicle being driven (mode.focus is the active one).
+    // A plain {x, z} keeps the decorative system independent of both.
+    executives.update(dt, { x: mode.focus.position.x, z: mode.focus.position.z });
     dayNight.update(dt, mode.focus.position);
 
     // Contextual hint pill. The delivery loop's action prompt wins whenever

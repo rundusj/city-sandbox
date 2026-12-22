@@ -30,6 +30,10 @@ function sharedMaterial(hex) {
  * a character with no options is the plain Ashley delivery uniform.
  * @param {Object} [options] Appearance options.
  * @param {number} [options.skinColor=0xdfb08c] Skin colour (head).
+ * @param {number} [options.eyesColor=0x202020] Eye colour — two small dark
+ *   dots mounted on the face (+Z) side of the head. Eyes are always on:
+ *   without them a plain skin-tone box reads as "no face", especially at
+ *   game distance.
  * @param {number|null} [options.hairColor=0x3a2b22] Hair colour, or null for
  *   a bare bald head.
  * @param {boolean} [options.recedingHairline=false] Slide the hair box back
@@ -79,6 +83,16 @@ export function createCharacter(options = {}) {
   // Torso and head — the same core proportions every character shares.
   addPart(body, new THREE.BoxGeometry(0.74, 0.9, 0.42), jacket, 0, 1.35, 0);
   addPart(body, new THREE.BoxGeometry(0.48, 0.48, 0.48), skin, 0, 2.09, 0);
+
+  // Eyes on the face side of the head. The model's facing convention is +Z:
+  // the goatee, shirt V and cap brim all sit on +Z, and every yaw in the
+  // game (faceYaw, the walk cycle, patrol turns) points local +Z forward.
+  // So the eyes go on +Z too — small dark dots a hair proud of the face so
+  // they break the head's silhouette at distance.
+  const eyes = sharedMaterial(options.eyesColor ?? 0x202020);
+  for (const side of [-1, 1]) {
+    addPart(body, new THREE.BoxGeometry(0.07, 0.07, 0.03), eyes, side * 0.105, 2.14, 0.25);
+  }
 
   // Hair sits on the crown; null leaves the bald scalp. A receding hairline
   // slides the same box back and up so the forehead shows.
