@@ -34,7 +34,8 @@ function dampAngle(current, target, lambda, dt) {
  */
 export function createPlayer(scene, world) {
   // The Ashley delivery uniform — one options set of the shared character
-  // factory: dark navy work jacket, orange company cap.
+  // factory: dark navy work jacket, orange company cap, plus the shared
+  // face upgrades (white+pupil eyes, eyebrows, big grin) on the same look.
   const { group, parts } = createCharacter({
     skinColor: 0xdfb08c,
     hairColor: 0x3a2b22,
@@ -42,6 +43,7 @@ export function createPlayer(scene, world) {
     jacketColor: 0x1f2733,
     pantsColor: 0x33507a,
     shoeColor: 0x22252b,
+    smile: 'teeth',
   });
   group.position.copy(world.spawnPoint);
   scene.add(group);

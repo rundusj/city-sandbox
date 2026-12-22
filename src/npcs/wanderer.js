@@ -157,17 +157,22 @@ export function createWanderer(scene, cityInfo) {
   const { groundHeightAt } = cityInfo;
   const rng = createRng(RNG_SEED);
 
-  // Richard's exact look — the former Operator: sandy receding hair,
-  // trimmed goatee and jaw beard, near-black blazer over a plain black
+  // Richard's exact look — the former Operator: sandy receding hair with
+  // temple patches, fair-rosy skin, a full mouth-framing beard (jaw sides,
+  // chin and mustache with the grin showing between) and a big teeth
+  // smile, in a near-black blazer with lapels over a plain black
   // open-collar shirt, no tie, no pin.
   const { group, parts } = createCharacter({
+    skinColor: 0xe0b49a,
     hairColor: 0xbfae90,
-    recedingHairline: true,
-    goateeColor: 0x96826d,
+    hairStyle: 'receding',
+    eyebrowColor: 0x8a7a62, // gray-brown brows
+    smile: 'teeth',
     beardColor: 0x96826d,
     jacketColor: 0x2e3036,
     pantsColor: 0x2e3036,
     shirtColor: 0x141414,
+    lapels: true,
   });
   scene.add(group);
 

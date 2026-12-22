@@ -19,44 +19,68 @@ const STORE_HALF_DEPTH = 7;
 
 /**
  * How the four visiting caricatures are dressed. Purely visual factory
- * options — no names, just the look: two dark suits with the orange lapel
- * pin, a bald chairman in blue, a receding director in charcoal, and a
- * silver-haired founder in a blazer with an open collar. (The fifth
- * caricature — the sandy-haired one in near-black — left the store and now
- * wanders the city performing; see npcs/wanderer.js.)
+ * options — no names, just the look, tuned so each reads as a distinct
+ * recognizable likeness at game distance: a young closer with short dark
+ * hair, a goatee and a big grin in a navy suit; a bald tanned chairman in
+ * blue with a white pocket square; a receding director in charcoal with a
+ * closed-mouth smile; and a silver-haired founder in a blazer with an open
+ * collar. All four wear suit lapels. (The fifth caricature — the sandy-
+ * haired bearded one in near-black — left the store and now wanders the
+ * city performing; see npcs/wanderer.js.)
  */
 const CLOSER = {
+  skinColor: 0xdfb08c, // fair
   hairColor: 0x3a2b22,
+  hairStyle: 'short',
+  eyebrowColor: 0x2a2019, // thick dark brows
+  eyebrowHeight: 0.035,
+  smile: 'teeth',
   goateeColor: 0x2a2019,
   jacketColor: 0x1f2733,
   pantsColor: 0x1f2733,
   shirtColor: 0xf2f2f0,
+  lapels: true,
   tieColor: 0x4a6fa5,
   tiePatternColor: 0x7fa3cf,
   pinColor: 0xf07818,
 };
 const CHAIRMAN = {
+  skinColor: 0xd8a878, // tanned
   hairColor: null, // clean-shaven bald head — no hair box at all
+  hairStyle: 'bald',
+  eyebrowColor: 0x8a6a48, // light-brown brows
+  smile: 'teeth',
   jacketColor: 0x33507a,
   pantsColor: 0x33507a,
   shirtColor: 0xf2f2f0,
+  lapels: true,
+  pocketSquareColor: 0xf4f2ee, // white breast-pocket square
   tieColor: 0x7a2230,
   tiePatternColor: 0x9c4152,
   pinColor: 0xf07818,
 };
 const DIRECTOR = {
+  skinColor: 0xdfb08c, // fair
   hairColor: 0x8a6a48,
-  recedingHairline: true,
+  hairStyle: 'receding',
+  eyebrowColor: 0x6e5438, // medium brows
+  smile: 'line', // closed-mouth, subtle
   jacketColor: 0x3a3d44,
   pantsColor: 0x3a3d44,
   shirtColor: 0xf2f2f0,
+  lapels: true,
   tieColor: 0x6e3444,
 };
 const FOUNDER = {
+  skinColor: 0xd4a06a, // tanned
   hairColor: 0xd8d8dc,
+  hairStyle: 'swept', // full silver swept-back hair
+  eyebrowColor: 0xb8b8bc, // silver-gray brows
+  smile: 'teeth',
   jacketColor: 0x2f5288,
   pantsColor: 0x5a5f66,
   shirtColor: 0x9fc4e8, // open-collar light-blue shirt — deliberately no tie
+  lapels: true,
   shoeColor: 0x4a3324,
 };
 
