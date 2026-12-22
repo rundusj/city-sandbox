@@ -18,16 +18,16 @@ const MAX_FRAME_SECONDS = 0.05;
 const INTERACT_DISTANCE = 3.8;
 /** The vehicle must be slower than this before E will let the player out. */
 const EXIT_MAX_SPEED = 1.2;
-/** Impact speed â†’ camera shake strength. */
+/** Impact speed → camera shake strength. */
 const SHAKE_PER_SPEED = 0.03;
 const SHAKE_MAX = 0.4;
 
 /** Contextual controls-hint text, keyed by game state. */
 const HINT_TEXT = {
-  unlocked: 'Click to look around Â· WASD to move Â· Shift to sprint Â· Esc to release the mouse',
-  walk: 'WASD to move Â· Shift to sprint Â· Walk up to a vehicle and press E to get in',
+  unlocked: 'Click to look around · WASD to move · Shift to sprint · Esc to release the mouse',
+  walk: 'WASD to move · Shift to sprint · Walk up to a vehicle and press E to get in',
   enter: 'Press E to get in',
-  drive: 'W accelerate Â· S brake/reverse Â· A/D steer Â· Space handbrake Â· E to get out (when stopped)',
+  drive: 'W accelerate · S brake/reverse · A/D steer · Space handbrake · E to get out (when stopped)',
 };
 
 /**
@@ -84,7 +84,7 @@ function init() {
 
   // The title screen is visible from the first paint; START SHIFT hides it
   // and flows into the normal click-to-lock flow (this click IS the lock
-  // gesture â€” the same one a plain click on the canvas would produce).
+  // gesture — the same one a plain click on the canvas would produce).
   setupTitle(() => {
     try {
       const request = renderer.domElement.requestPointerLock();
@@ -96,7 +96,7 @@ function init() {
 
   // On foot, cars are solid too: main.js composes the player's collision
   // query out of the city grid plus the vehicle footprints. Neither system
-  // imports the other â€” this wiring lives here.
+  // imports the other — this wiring lives here.
   const playerWorld = {
     collision: {
       hasCollision: (x, z, radius) =>
@@ -108,7 +108,7 @@ function init() {
   /**
    * The explicit control mode. `walk` routes input to the player; `drive`
    * routes it to the driving model. `focus` is the object the camera orbits
-   * â€” a fresh descriptor per entry so the camera can glide between them.
+   * — a fresh descriptor per entry so the camera can glide between them.
    */
   const mode = { current: 'walk', car: null, focus: player.state };
   let eWasDown = false;
@@ -121,7 +121,7 @@ function init() {
    */
   function enterCar(car) {
     car.state.occupied = true;
-    // A car that was rammed earlier may still carry an unconsumed impact â€”
+    // A car that was rammed earlier may still carry an unconsumed impact —
     // clear it so re-entering doesn't fire a phantom camera shake.
     car.state.impact = 0;
     player.setVisible(false);
@@ -158,7 +158,7 @@ function init() {
 
   /**
    * React to the E key (edge-triggered): enter the nearest car on foot,
-   * leave the current car while driving â€” but only when it has stopped.
+   * leave the current car while driving — but only when it has stopped.
    * @param {Object | null} nearCar Car within reach this frame, if any.
    */
   function handleInteract(nearCar) {
@@ -213,7 +213,7 @@ function init() {
     executives.update(dt);
     dayNight.update(dt, mode.focus.position);
 
-    // Contextual controls hint â€” only touch the DOM when the text changes.
+    // Contextual controls hint — only touch the DOM when the text changes.
     // Driving state wins over the mouse-unlocked text: while behind the wheel
     // the walk-oriented "click to look around" pill would be wrong advice.
     const key = mode.current === 'drive'
@@ -235,7 +235,7 @@ try {
 } catch (error) {
   console.error(error);
   showFatal(
-    'The city failed to start. Your browser may not support 3D graphics â€” try the latest Chrome or Edge and reload.',
+    'The city failed to start. Your browser may not support 3D graphics — try the latest Chrome or Edge and reload.',
     error instanceof Error ? error.message : String(error),
   );
 }

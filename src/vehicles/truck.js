@@ -169,6 +169,7 @@ export function buildTruck(shared) {
   // Tall cargo box: livery texture on the two long sides, plain white elsewhere.
   const liveryTexture = new THREE.CanvasTexture(drawLiveryCanvas());
   liveryTexture.colorSpace = THREE.SRGBColorSpace;
+  liveryTexture.anisotropy = 4;
   const liveryMaterial = new THREE.MeshLambertMaterial({ map: liveryTexture });
   const boxY = BOX_BOTTOM + BOX_HEIGHT / 2;
   const cargoBox = new THREE.Mesh(
@@ -185,7 +186,7 @@ export function buildTruck(shared) {
   // Rear doors line (dark inset) and taillights at the cargo box tail.
   add(new THREE.BoxGeometry(BOX_WIDTH + 0.02, BOX_HEIGHT - 0.4, 0.06), chassisMaterial, 0, boxY, BOX_Z - BOX_LENGTH / 2 - 0.01);
   for (const side of [-1, 1]) {
-    add(new THREE.BoxGeometry(0.36, 0.18, 0.08), shared.taillight, side * 0.8, 1.1, BOX_Z - BOX_LENGTH / 2 - 0.02);
+    add(new THREE.BoxGeometry(0.36, 0.18, 0.08), shared.taillight, side * 0.8, 1.1, BOX_Z - BOX_LENGTH / 2 - 0.06);
   }
 
   // Six wheels: the front pair on steering pivots, four at the tandem rear.
