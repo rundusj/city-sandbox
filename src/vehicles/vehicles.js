@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
-import { carBodyCollides } from './driving.js';
+import { CAR_PROFILE, carBodyCollides } from './driving.js';
+import { buildTruck, TRUCK_PROFILE, TRUCK_DIMS } from './truck.js';
 
 /** Muted low-poly body colours — one per parked car, in placement order. */
 const BODY_COLORS = [
@@ -26,6 +27,7 @@ const HALF_WIDTH = BODY_WIDTH / 2 + 0.06;
 const HALF_LENGTH = BODY_LENGTH / 2 + 0.06;
 /** Half-diagonal of that footprint — the reach of a corner from the centre. */
 const HALF_DIAGONAL = Math.hypot(HALF_WIDTH, HALF_LENGTH);
+
 /** Rammed parked cars slide briefly, then come to rest. */
 const UNOCCUPIED_DRAG = 5;
 /** Car-to-car bumps faster than this count as an impact (camera shake). */
@@ -101,15 +103,19 @@ function buildCar(color, wheelGeometry, shared) {
 
 /**
  * The parked-car fleet: procedural low-poly cars placed in the parking lot's
- * bays, plus the shared car state (position, yaw, speed, velocity) the
- * driving model and the camera read. The fleet knows nothing about the
- * player or the input system — main.js routes those in explicitly.
+ * bays, plus the shared vehicle state (position, yaw, speed, velocity) the
+ * driving model and the camera read. The Ashley delivery truck is the last
+ * fleet member, parked at the HomeStore's loading dock. The fleet knows
+ * nothing about the player or the input system — main.js routes those in
+ * explicitly.
  * @param {THREE.Scene} scene Scene to add the cars to.
  * @param {{
  *   parkingRows: Array<Array<{x: number, z: number, yaw: number}>>,
+ *   truckSpot: {x: number, z: number, yaw: number},
  *   groundHeightAt: (x: number, z: number) => number,
  *   collision: {hasCollision: (x: number, z: number, radius?: number) => boolean},
- * }} options City-provided bay positions, ground heights and static collision.
+ * }} options City-provided bay positions, the dock truck spot, ground
+ *   heights and static collision.
  * @returns {{
  *   cars: Array<{group: THREE.Group, wheels: THREE.Mesh[], frontPivots: THREE.Group[], state: Object}>,
  *   update: (dt: number) => void,
@@ -119,7 +125,7 @@ function buildCar(color, wheelGeometry, shared) {
  * }} Vehicle system handle.
  */
 export function createVehicles(scene, options) {
-  const { parkingRows, groundHeightAt, collision } = options;
+  const { parkingRows, truckSpot, groundHeightAt, collision } = options;
 
   const wheelGeometry = new THREE.CylinderGeometry(WHEEL_RADIUS, WHEEL_RADIUS, WHEEL_WIDTH, 9);
   wheelGeometry.rotateZ(-Math.PI / 2);
@@ -133,6 +139,9 @@ export function createVehicles(scene, options) {
 
   /** @type {Array<{group: THREE.Group, wheels: THREE.Mesh[], frontPivots: THREE.Group[], state: Object}>} */
   const cars = [];
+  /** Solid-footprint half-extents for the standard cars (the truck carries
+   * its own, sized for its longer body). */
+  const carDims = { halfWidth: HALF_WIDTH, halfLength: HALF_LENGTH, halfDiagonal: HALF_DIAGONAL };
   let colorIndex = 0;
   for (const { row, bays } of BAY_PICKS) {
     for (const bay of bays) {
@@ -149,6 +158,8 @@ export function createVehicles(scene, options) {
         occupied: false,
         /** Strongest impact speed since the frame began, consumed by main.js. */
         impact: 0,
+        profile: CAR_PROFILE,
+        dims: carDims,
       };
       visuals.group.position.copy(state.position);
       visuals.group.rotation.y = state.yaw;
@@ -157,33 +168,60 @@ export function createVehicles(scene, options) {
     }
   }
 
+  // The Ashley delivery truck: exactly one, parked at the HomeStore loading
+  // dock facing outward (nose toward the road) for an easy pull-out. It
+  // behaves like any fleet member — same E-to-enter flow, same collision —
+  // but with its own heavy driving profile. `bedCapacity`/`bedLoad` are
+  // reserved for the milestone-3b loading loop.
+  const truckVisuals = buildTruck(shared);
+  const truckState = {
+    position: new THREE.Vector3(truckSpot.x, groundHeightAt(truckSpot.x, truckSpot.z), truckSpot.z),
+    yaw: truckSpot.yaw,
+    speed: 0,
+    steer: 0,
+    velocity: new THREE.Vector3(),
+    occupied: false,
+    impact: 0,
+    profile: TRUCK_PROFILE,
+    dims: TRUCK_DIMS,
+    /** Furniture slots in the cargo box (used by the milestone-3b loop). */
+    bedCapacity: 4,
+    bedLoad: 0,
+  };
+  truckVisuals.group.position.copy(truckState.position);
+  truckVisuals.group.rotation.y = truckState.yaw;
+  scene.add(truckVisuals.group);
+  cars.push({ ...truckVisuals, state: truckState });
+
   /**
-   * Project a car's half-extents onto a world axis.
-   * @param {Object} s Car state.
+   * Project a vehicle's half-extents onto a world axis.
+   * @param {Object} s Vehicle state (carries its `dims` footprint).
    * @param {number} ax World axis X.
    * @param {number} az World axis Z.
    * @returns {number} The footprint's extent along the axis.
    */
   function halfExtentAlong(s, ax, az) {
+    const { halfWidth, halfLength } = s.dims;
     const cos = Math.cos(s.yaw);
     const sin = Math.sin(s.yaw);
-    return HALF_WIDTH * Math.abs(cos * ax - sin * az)
-      + HALF_LENGTH * Math.abs(sin * ax + cos * az);
+    return halfWidth * Math.abs(cos * ax - sin * az)
+      + halfLength * Math.abs(sin * ax + cos * az);
   }
 
   /**
-   * Separating-axis test between two car footprints (the same rotated
+   * Separating-axis test between two vehicle footprints (the same rotated
    * rectangles `hasCollision` tests circles against).
-   * @param {Object} a First car state.
-   * @param {Object} b Second car state.
+   * @param {Object} a First vehicle state.
+   * @param {Object} b Second vehicle state.
    * @returns {{nx: number, nz: number, depth: number} | null} Push direction
    *   (from B toward A) and overlap depth, or null when they don't touch.
    */
   function obbOverlap(a, b) {
     const dx = a.position.x - b.position.x;
     const dz = a.position.z - b.position.z;
-    // Cheap bail-out: two footprints can only touch within 2 half-diagonals.
-    const maxDist = HALF_DIAGONAL * 2;
+    // Cheap bail-out: two footprints can only touch within the sum of their
+    // half-diagonals.
+    const maxDist = a.dims.halfDiagonal + b.dims.halfDiagonal;
     if (dx * dx + dz * dz >= maxDist * maxDist) return null;
     let bestDepth = Infinity;
     let bestNx = 0;
@@ -209,17 +247,18 @@ export function createVehicles(scene, options) {
   }
 
   /**
-   * Move a car by (dx, dz) but only when the destination is free of static
-   * collision — separation must never push a car into a building, where the
-   * driving model would refuse every step and pin it there forever.
-   * @param {Object} s Car state to nudge.
+   * Move a vehicle by (dx, dz) but only when the destination is free of
+   * static collision — separation must never push a vehicle into a building,
+   * where the driving model would refuse every step and pin it there
+   * forever. Each body is tested with its own profile-sized circles.
+   * @param {Object} s Vehicle state to nudge.
    * @param {number} dx X displacement.
    * @param {number} dz Z displacement.
    */
   function pushIfClear(s, dx, dz) {
     const x = s.position.x + dx;
     const z = s.position.z + dz;
-    if (carBodyCollides(collision, x, z, s.yaw)) return;
+    if (carBodyCollides(collision, x, z, s.yaw, s.profile.circleRadius, s.profile.axleOffset)) return;
     s.position.x = x;
     s.position.z = z;
   }
@@ -274,13 +313,13 @@ export function createVehicles(scene, options) {
         // instead of teleporting it — gated by the same axis-separated
         // static-collision guard the driven car uses, so it stops at walls.
         const stepX = s.position.x + s.velocity.x * dt;
-        if (carBodyCollides(collision, stepX, s.position.z, s.yaw)) {
+        if (carBodyCollides(collision, stepX, s.position.z, s.yaw, s.profile.circleRadius, s.profile.axleOffset)) {
           s.velocity.x = 0;
         } else {
           s.position.x = stepX;
         }
         const stepZ = s.position.z + s.velocity.z * dt;
-        if (carBodyCollides(collision, s.position.x, stepZ, s.yaw)) {
+        if (carBodyCollides(collision, s.position.x, stepZ, s.yaw, s.profile.circleRadius, s.profile.axleOffset)) {
           s.velocity.z = 0;
         } else {
           s.position.z = stepZ;
@@ -294,26 +333,30 @@ export function createVehicles(scene, options) {
       s.position.y += (groundY - s.position.y) * Math.min(1, dt * GROUND_LERP);
       car.group.position.copy(s.position);
       car.group.rotation.y = s.yaw;
-      const spin = (s.speed / WHEEL_RADIUS) * dt;
+      const spin = (s.speed / s.profile.wheelRadius) * dt;
       for (const wheel of car.wheels) wheel.rotation.x += spin;
       for (const pivot of car.frontPivots) pivot.rotation.y = s.steer;
     }
   }
 
   /**
-   * Nearest car to a world position within a radius.
+   * Nearest vehicle to a world position within reach. Each vehicle only
+   * responds within its own profile's `interactDistance` (clamped by the
+   * caller's `maxDistance`), so the long truck can be boarded from farther
+   * away than a car without loosening the cars' feel.
    * @param {THREE.Vector3} position Point to search from (XZ is used).
    * @param {number} maxDistance Largest distance that still counts.
-   * @returns {Object | null} The closest car, or null when none is in range.
+   * @returns {Object | null} The closest vehicle, or null when none is in range.
    */
   function findNearest(position, maxDistance) {
     let best = null;
-    let bestSq = maxDistance * maxDistance;
+    let bestSq = Infinity;
     for (const car of cars) {
+      const reach = Math.min(maxDistance, car.state.profile.interactDistance);
       const dx = car.state.position.x - position.x;
       const dz = car.state.position.z - position.z;
       const distSq = dx * dx + dz * dz;
-      if (distSq < bestSq) {
+      if (distSq < reach * reach && distSq < bestSq) {
         bestSq = distSq;
         best = car;
       }
@@ -368,12 +411,13 @@ export function createVehicles(scene, options) {
   }
 
   /**
-   * Whether a circle at (x, z) overlaps any car, tested against each car's
-   * rotated rectangle footprint so the player can brush along the bodywork.
+   * Whether a circle at (x, z) overlaps any vehicle, tested against each
+   * one's rotated rectangle footprint so the player can brush along the
+   * bodywork.
    * @param {number} x World X.
    * @param {number} z World Z.
    * @param {number} [radius] Circle radius.
-   * @returns {boolean} True when the circle touches a car.
+   * @returns {boolean} True when the circle touches a vehicle.
    */
   function hasCollision(x, z, radius = 0.5) {
     for (const car of cars) {
@@ -383,14 +427,14 @@ export function createVehicles(scene, options) {
       // Cheap bail-out before the exact rotated-rectangle test. The reach is
       // the footprint's half-diagonal, not its half-length, or corners slip
       // past the guard.
-      const reach = HALF_DIAGONAL + radius;
+      const reach = s.dims.halfDiagonal + radius;
       if (dx * dx + dz * dz > reach * reach) continue;
       const cos = Math.cos(s.yaw);
       const sin = Math.sin(s.yaw);
       const localX = dx * cos - dz * sin;
       const localZ = dx * sin + dz * cos;
-      const px = Math.min(Math.max(localX, -HALF_WIDTH), HALF_WIDTH);
-      const pz = Math.min(Math.max(localZ, -HALF_LENGTH), HALF_LENGTH);
+      const px = Math.min(Math.max(localX, -s.dims.halfWidth), s.dims.halfWidth);
+      const pz = Math.min(Math.max(localZ, -s.dims.halfLength), s.dims.halfLength);
       const ox = localX - px;
       const oz = localZ - pz;
       if (ox * ox + oz * oz < radius * radius) return true;

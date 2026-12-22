@@ -1,6 +1,6 @@
 # City Sandbox — Design Document
 
-**Status**: Approved · **Date**: 2026-12-17 · **Working codename**: `city-sandbox` (final name chosen at milestone 4)
+**Status**: Approved · **Date**: 2026-12-17 · **Pivoted**: 2026-12-22 → **Grand Delivery Ashley** (see Pivot section at the end) · **Repo codename**: `city-sandbox`
 
 A browser-playable, low-poly, GTA-style open-world sandbox. Josh makes every product
 decision and learns how games are built; the AI agent writes all code.
@@ -102,3 +102,50 @@ Each milestone ships with a plain-language explanation of the concepts behind it
 ## Roadmap (post-v1, unprioritized)
 
 Wanted-level/police system · missions · audio · save system · gamepad support · more districts · interior locations · car contact shoves the player aside.
+
+---
+
+## PIVOT — 2026-12-22 (owner decision, creative authority delegated to the agent)
+
+The game pivots from a neutral GTA-style sandbox to **Grand Delivery Ashley** — an
+Ashley-branded furniture-delivery game. All Milestone 1 + 2 systems (city, player,
+cars, driving model, camera, day/night, collision grid) are retained unchanged —
+nothing built is discarded. This section supersedes the milestone table above.
+
+**The new loop**: get the Ashley delivery truck → drive it to the Ashley HomeStore
+loading dock → load furniture (visible stacked in the truck bed) → deliver to
+marked homes across the city → return to the store for the next load. Endless
+delivery shifts, count-based satisfaction. "Raiding the store" = loading furniture
+at the dock — comedic and wholesome, nothing criminal.
+
+**Branding — heavy by explicit request**: Ashley yellow (~#F6BE00) on near-black;
+giant yellow ASHLEY wordmark signage on the store; truck livery reading
+"Ashley Home Delivery"; title screen **GRAND DELIVERY ASHLEY**; Ashley-yellow HUD
+objective banner and delivery counter; the driver character recolored into an
+Ashley uniform (dark polo, yellow cap). All marks rendered in-engine (canvas
+textures / HTML overlay) — no external logo assets. README carries a one-line
+"unofficial fan project, not affiliated with Ashley Furniture Industries" note;
+the game stays private and non-commercial.
+
+**Superseding milestones**:
+| # | Milestone | Content |
+|---|---|---|
+| 3a | The Store & The Truck | Ashley HomeStore big-box building + signage on block (3,3); Ashley box truck as a new vehicle class with its own heavy-truck driving profile; title screen rebrand; HUD objective banner + delivery counter |
+| 3b | The Delivery Loop | Loading-dock state machine, procedural furniture meshes visible in the truck bed, home delivery beacons with distance readout, deliver-with-E, endless shift loop |
+| 4 | Living city | Pedestrians, ambient traffic, borrowable traffic cars (carried over from the prior plan) |
+| 5 | Polish pass | Audio, minimap, tuning from owner feedback |
+
+**Decision log #12**: Pivot to the Ashley delivery theme — alternatives: keep the
+neutral sandbox; generic unbranded courier theme. Why chosen: owner's direct
+request with delegated judgment; it converts the free sandbox into a purposeful
+gameplay loop at near-zero engine cost (every system reused); the branding gives
+the game identity the neutral version never had. Anti-goal noted: crime framing
+is deliberately removed.
+
+**Decision log #13**: Title screen ships early (pulled forward from milestone 4)
+— rebranding mid-pivot without a title screen would leave the game nameless in
+its biggest identity change.
+
+## Open questions
+
+- ~~Final name and theme~~ — **resolved by the pivot**: Grand Delivery Ashley.

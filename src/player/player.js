@@ -27,7 +27,9 @@ function dampAngle(current, target, lambda, dt) {
  * @returns {{group: THREE.Group, parts: Object<string, THREE.Object3D>}} Character root and animatable parts.
  */
 function buildCharacter() {
-  const jacket = new THREE.MeshLambertMaterial({ color: 0xc2543a });
+  // Ashley delivery uniform: dark navy work jacket, yellow company cap.
+  const jacket = new THREE.MeshLambertMaterial({ color: 0x1f2733 });
+  const cap = new THREE.MeshLambertMaterial({ color: 0xf6be00 });
   const pants = new THREE.MeshLambertMaterial({ color: 0x33507a });
   const skin = new THREE.MeshLambertMaterial({ color: 0xdfb08c });
   const hair = new THREE.MeshLambertMaterial({ color: 0x3a2b22 });
@@ -48,6 +50,8 @@ function buildCharacter() {
   addPart(body, new THREE.BoxGeometry(0.74, 0.9, 0.42), jacket, 0, 1.35, 0);
   addPart(body, new THREE.BoxGeometry(0.48, 0.48, 0.48), skin, 0, 2.09, 0);
   addPart(body, new THREE.BoxGeometry(0.52, 0.16, 0.52), hair, 0, 2.37, 0);
+  addPart(body, new THREE.BoxGeometry(0.56, 0.13, 0.56), cap, 0, 2.51, 0);
+  addPart(body, new THREE.BoxGeometry(0.5, 0.05, 0.2), cap, 0, 2.47, 0.36);
 
   for (const side of [-1, 1]) {
     const armGeometry = new THREE.BoxGeometry(0.22, 0.76, 0.22);

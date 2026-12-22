@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CollisionGrid } from './collision.js';
 import { createCityMaterials, BUILDING_COLORS, FOLIAGE_COLORS } from './materials.js';
+import { createAshleyStore } from './ashleyStore.js';
 
 const GRID_BLOCKS = 5;
 const BLOCK_SIZE = 36;
@@ -14,6 +15,8 @@ const CITY_SEED = 20261217;
 const MAX_CENTRALITY = 2;
 /** Block coordinates of the parking-lot landmark (i = X index, j = Z index). */
 const PARKING_LOT_BLOCK = { i: 2, j: 3 };
+/** Block coordinates of the Ashley HomeStore landmark. */
+const ASHLEY_STORE_BLOCK = { i: 3, j: 3 };
 /** Parking-lot bay layout, shared by the painted markings and the exported bays. */
 const PARKING_BAY_LINES = 10;
 const PARKING_BAY_SPACING = 2.8;
@@ -62,7 +65,16 @@ function foldToBlock(v) {
  *   materials: Record<string, THREE.MeshLambertMaterial>,
  *   parkingRows: Array<Array<{x:number, z:number, yaw:number}>>,
  *   nightLightPositions: Array<{x:number, y:number, z:number}>,
- * }} City handles shared with the other systems.
+ *   ashleyStore: {
+ *     position: THREE.Vector3,
+ *     dockMarker: THREE.Vector3,
+ *     signFace: {position: THREE.Vector3, yaw: number},
+ *     truckSpot: {x:number, z:number, yaw:number},
+ *     materials: Record<string, THREE.MeshLambertMaterial>,
+ *   } | null,
+ * }} City handles shared with the other systems. `ashleyStore` carries the
+ *   HomeStore landmark's dock marker, truck parking spot and the sign
+ *   materials whose emissive the day/night system drives.
  */
 export function createCity(scene) {
   const rng = createRng(CITY_SEED);
@@ -162,7 +174,11 @@ export function createCity(scene) {
     '2,2': 'plaza',
     '1,2': 'park',
     [`${PARKING_LOT_BLOCK.i},${PARKING_LOT_BLOCK.j}`]: 'parking',
+    [`${ASHLEY_STORE_BLOCK.i},${ASHLEY_STORE_BLOCK.j}`]: 'ashley',
   };
+
+  /** Populated when the HomeStore block is built (see the return value). */
+  let ashleyStore = null;
 
   for (let i = 0; i < GRID_BLOCKS; i++) {
     for (let j = 0; j < GRID_BLOCKS; j++) {
@@ -180,6 +196,7 @@ export function createCity(scene) {
       if (landmark === 'plaza') buildPlaza(cx, cz, inner);
       else if (landmark === 'park') buildPark(cx, cz, inner);
       else if (landmark === 'parking') buildParking(cx, cz, inner);
+      else if (landmark === 'ashley') ashleyStore = createAshleyStore(scene, { cx, cz, collision });
       else buildCityBlock(cx, cz, inner);
     }
   }
@@ -341,6 +358,7 @@ export function createCity(scene) {
     { x: -12, y: 4.5, z: -12 }, { x: 12, y: 4.5, z: -12 },
     { x: -12, y: 4.5, z: 12 }, { x: 12, y: 4.5, z: 12 },
     { x: -46, y: 4.5, z: 0 }, { x: 0, y: 4.5, z: 46 },
+    { x: 33, y: 4.5, z: 46 },
   ];
 
   const worldBounds = { minX: -117, maxX: 117, minZ: -117, maxZ: 117 };
@@ -359,5 +377,5 @@ export function createCity(scene) {
     return onBlock ? SIDEWALK_TOP : ROAD_TOP;
   }
 
-  return { collision, spawnPoint, worldBounds, groundHeightAt, materials, parkingRows, nightLightPositions };
+  return { collision, spawnPoint, worldBounds, groundHeightAt, materials, parkingRows, nightLightPositions, ashleyStore };
 }

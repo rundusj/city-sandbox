@@ -77,14 +77,17 @@ const SKY_SHADER = {
  *   windowMaterial: THREE.MeshLambertMaterial,
  *   lampGlowMaterial: THREE.MeshLambertMaterial,
  *   nightLightPositions?: Array<{x:number, y:number, z:number}>,
- * }} options Shared materials to drive plus spots for pooled night lights.
+ *   glowMaterials?: Array<{material: THREE.MeshLambertMaterial, intensity: number}>,
+ * }} options Shared materials to drive, spots for pooled night lights, and
+ *   any extra emissive materials (e.g. the HomeStore sign) with the peak
+ *   intensity each should reach at full dusk.
  * @returns {{
  *   update: (dt:number, focus: THREE.Vector3) => void,
  *   getTimeOfDay: () => number,
  * }} Day/night handle.
  */
 export function createDayNight(scene, options) {
-  const { windowMaterial, lampGlowMaterial } = options;
+  const { windowMaterial, lampGlowMaterial, glowMaterials = [] } = options;
 
   const hemisphere = new THREE.HemisphereLight(0xbfd9ff, 0x8a9078, 0.8);
   scene.add(hemisphere);
@@ -206,6 +209,7 @@ export function createDayNight(scene, options) {
     const lampFactor = 1 - smoothstep(-0.08, 0.1, elevation);
     lampGlowMaterial.emissiveIntensity = lampFactor * 2;
     windowMaterial.emissiveIntensity = lampFactor * 1;
+    for (const glow of glowMaterials) glow.material.emissiveIntensity = lampFactor * glow.intensity;
     for (const light of nightLights) light.intensity = lampFactor * 45;
 
     starMaterial.opacity = nightFactor * 0.9;
